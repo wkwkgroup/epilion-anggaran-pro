@@ -238,19 +238,29 @@
                     <!-- Populated via JS -->
                 </div>
             </div>
+
+            <!-- Footer: Sesuaikan Halaman -->
+            <div id="ikhtisarFooterCustomize" class="pt-4 pb-6 flex flex-col items-center gap-3">
+                <button type="button" onclick="openLayoutModal()" class="flex items-center gap-3.5 text-gray-200 hover:text-white transition group">
+                    <span class="w-11 h-11 rounded-2xl bg-[#2a2a2a] group-hover:bg-[#363636] border border-white/5 flex items-center justify-center shadow-md transition">
+                        <i class="fa-solid fa-pen text-sm"></i>
+                    </span>
+                    <span class="text-sm font-medium tracking-wide">Sesuaikan halaman</span>
+                </button>
+                <p class="text-xs text-gray-400">Data tersimpan di lokal browser</p>
+            </div>
         </section>
 
         <!-- VIEW 2: TRANSAKSI -->
         <section id="view-transaksi" class="hidden space-y-3">
             <div class="bg-cardBg rounded-2xl overflow-hidden shadow-lg">
-                <div class="flex items-center justify-between px-4 py-3 border-b border-white/10 text-sm font-medium gap-2">
-                    <div id="transaksiFilterBadge" class="hidden flex items-center gap-2 min-w-0">
-                        <span id="transaksiFilterLabel" class="bg-brandBlue/20 text-brandBlue text-xs font-semibold px-2.5 py-1 rounded-full truncate">Filter</span>
-                        <button onclick="clearTransaksiFilter()" class="text-xs text-gray-400 hover:text-white whitespace-nowrap">Tampilkan semua</button>
-                    </div>
-                    <div class="ml-auto shrink-0">
-                        Total: <span id="transaksiDayTotal" class="ml-1.5 text-brandRed">Rp0</span>
-                    </div>
+                <div id="transaksiFilterBadge" class="hidden px-4 py-2.5 bg-blue-500/15 border-b border-white/10 flex items-center justify-between text-xs">
+                    <span class="text-gray-200">Filter: <strong id="transaksiFilterLabel" class="text-brandBlue"></strong></span>
+                    <button type="button" onclick="clearTransaksiFilter()" class="text-brandBlue hover:underline font-semibold">Tampilkan semua</button>
+                </div>
+                <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-sm font-medium">
+                    <span class="text-gray-400">Daftar Transaksi</span>
+                    <div>Total:<span id="transaksiDayTotal" class="ml-1.5 text-brandGreen">Rp0</span></div>
                 </div>
                 <div id="transaksiList" class="divide-y divide-white/5">
                     <!-- Populated via JS -->
@@ -901,6 +911,8 @@
                 container.appendChild(card);
             }
         });
+        const footerCustomize = document.getElementById('ikhtisarFooterCustomize');
+        if (footerCustomize) container.appendChild(footerCustomize);
     }
 
     function openLayoutModal() {
