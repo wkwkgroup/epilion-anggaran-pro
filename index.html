@@ -215,7 +215,7 @@
             <!-- Card: Pengeluaran Terbaru -->
             <div id="card-transaksi1" class="bg-cardBg rounded-2xl p-4 shadow-lg">
                 <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-lg font-semibold mx-auto pl-5">Pengeluaran</h2>
+                    <h2 class="text-lg font-semibold mx-auto pl-5 cursor-pointer hover:text-brandBlue transition" onclick="openTransaksiByFilter('type', 'expense', 'Pengeluaran')">Pengeluaran</h2>
                     <button onclick="openLayoutModal()" class="p-1 text-gray-400 hover:text-white"><i class="fa-solid fa-ellipsis-vertical text-sm"></i></button>
                 </div>
                 <div id="ikhtisarRecentExpense" class="space-y-3">
@@ -226,7 +226,7 @@
             <!-- Card: Pemasukan Terbaru -->
             <div id="card-transaksi2" class="bg-cardBg rounded-2xl p-4 shadow-lg">
                 <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-lg font-semibold mx-auto pl-5">Pemasukan</h2>
+                    <h2 class="text-lg font-semibold mx-auto pl-5 cursor-pointer hover:text-brandBlue transition" onclick="openTransaksiByFilter('type', 'income', 'Pemasukan')">Pemasukan</h2>
                     <button onclick="openLayoutModal()" class="p-1 text-gray-400 hover:text-white"><i class="fa-solid fa-ellipsis-vertical text-sm"></i></button>
                 </div>
                 <div id="ikhtisarRecentIncome" class="space-y-3">
@@ -363,6 +363,7 @@
 
         <!-- Modal Body -->
         <form id="txForm" class="flex-1 overflow-y-auto p-3 space-y-3">
+            <input type="hidden" id="txEditId" value="">
             <input type="hidden" id="txType" value="expense">
             <input type="hidden" id="txCategoryId" value="">
 
@@ -374,7 +375,7 @@
                                class="bg-transparent w-full text-lg font-semibold outline-none text-white placeholder-gray-400">
                         <span class="text-gray-300 font-medium ml-2">Rp</span>
                     </div>
-                    <span class="text-xs text-gray-400 whitespace-nowrap">Tidak ada anggaran</span>
+                    <div id="txBudgetInfo" class="text-xs text-gray-400 text-right leading-tight max-w-[140px]">Tidak ada anggaran</div>
                 </div>
 
                 <!-- Trigger Pop-up Pilih Kategori -->
@@ -554,8 +555,23 @@
                 <input type="color" id="pageColorPicker" value="#2196F3" onchange="updatePageColor(this.value)" class="w-28 h-10 rounded-lg cursor-pointer bg-transparent border-0 p-0">
             </div>
             <div id="layoutItemsList" class="space-y-3">
-                <!-- Populated via JS -->
+    <!-- MODAL POP-UP TENGAH: OPSI TRANSAKSI (EDIT & HAPUS) -->
+    <div id="txOptionsModal" class="fixed inset-0 z-[75] hidden flex items-center justify-center bg-black/75 p-4 max-w-[480px] mx-auto" onclick="if(event.target === this) closeTxOptionsModal()">
+        <div class="w-full max-w-xs bg-[#2b2b2b] rounded-2xl p-5 shadow-2xl border border-white/10 space-y-2">
+            <div class="flex items-center justify-between pb-2.5 border-b border-white/10">
+                <span class="font-semibold text-base text-white">Opsi Transaksi</span>
+                <button type="button" onclick="closeTxOptionsModal()" class="p-1 text-gray-400 hover:text-white rounded-full">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
+            <button type="button" onclick="editSelectedTransaction()" class="w-full flex items-center gap-4 px-3 py-3 rounded-xl hover:bg-white/10 transition text-left">
+                <i class="fa-solid fa-pen text-blue-400 w-6 text-center text-lg"></i>
+                <span class="text-base font-medium text-gray-100">Edit transaksi</span>
+            </button>
+            <button type="button" onclick="deleteSelectedTransaction()" class="w-full flex items-center gap-4 px-3 py-3 rounded-xl hover:bg-white/10 transition text-left">
+                <i class="fa-solid fa-trash-can text-red-400 w-6 text-center text-lg"></i>
+                <span class="text-base font-medium text-gray-100">Hapus transaksi</span>
+            </button>
         </div>
     </div>
 
@@ -581,8 +597,8 @@
             { id: 'ringkasan', label: 'Ringkasan', visible: true },
             { id: 'diagram7', label: 'Diagram - 7 hari terakhir', visible: true },
             { id: 'anggaran', label: 'Anggaran', visible: true },
-            { id: 'transaksi1', label: 'Transaksi 1', visible: true },
-            { id: 'transaksi2', label: 'Transaksi 2', visible: true },
+            { id: 'transaksi1', label: 'Pengeluaran', visible: true },
+            { id: 'transaksi2', label: 'Pemasukan', visible: true },
         ]
     };
     let LAYOUT_CONFIG = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
@@ -706,7 +722,15 @@
         }
         const rawLayout = localStorage.getItem(LAYOUT_STORAGE_KEY);
         if (rawLayout) {
-            try { LAYOUT_CONFIG = JSON.parse(rawLayout); } catch { LAYOUT_CONFIG = JSON.parse(JSON.stringify(DEFAULT_LAYOUT)); }
+            try {
+                LAYOUT_CONFIG = JSON.parse(rawLayout);
+                if (LAYOUT_CONFIG.items) {
+                    LAYOUT_CONFIG.items.forEach(item => {
+                        if (item.id === 'transaksi1') item.label = 'Pengeluaran';
+                        if (item.id === 'transaksi2') item.label = 'Pemasukan';
+                    });
+                }
+            } catch { LAYOUT_CONFIG = JSON.parse(JSON.stringify(DEFAULT_LAYOUT)); }
         }
         saveData();
     }
@@ -793,6 +817,15 @@
     function formatRp(amount) {
         const abs = Math.abs(Math.round(Number(amount) || 0));
         return (amount < 0 ? 'Rp-' : 'Rp') + abs.toLocaleString('id-ID');
+    }
+
+    function formatShortRpID(val) {
+        const sign = val < 0 ? '-' : '';
+        const abs = Math.abs(Number(val) || 0);
+        if (abs >= 1e9) return sign + (abs / 1e9).toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'M';
+        if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'jt';
+        if (abs >= 1e3) return sign + Math.round(abs / 1e3) + 'rb';
+        return sign + Math.round(abs);
     }
 
     function formatShortDate(iso) {
@@ -913,7 +946,7 @@
                     plugins: { legend: { display: false } },
                     scales: {
                         x: { ticks: { color: '#9ca3af', maxTicksLimit: 7 }, grid: { display: false } },
-                        y: { ticks: { color: '#9ca3af', callback: v => (v / 1000).toFixed(0) + 'k' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        y: { ticks: { color: '#9ca3af', callback: v => formatShortRpID(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
                     }
                 }
             });
@@ -980,7 +1013,7 @@
                     plugins: { legend: { display: false } },
                     scales: {
                         x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
-                        y: { ticks: { color: '#9ca3af', callback: v => (v / 1000).toFixed(0) + 'k' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        y: { ticks: { color: '#9ca3af', callback: v => formatShortRpID(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
                     }
                 }
             });
@@ -998,7 +1031,7 @@
             el.innerHTML = list.map(t => {
                 const cat = getCategory(t.type, t.categoryId);
                 return `
-                    <div class="flex items-center justify-between gap-3">
+                    <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full flex items-center justify-between gap-3 hover:bg-white/5 p-1.5 -mx-1.5 rounded-xl transition text-left">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
                                 <i class="fa-solid ${cat.icon}"></i>
@@ -1012,7 +1045,7 @@
                             <div class="font-semibold text-sm ${type === 'income' ? 'text-brandGreen' : 'text-white'}">${formatRp(type === 'income' ? t.amount : -t.amount)}</div>
                             <div class="text-xs text-gray-400">${formatShortDate(t.date)}</div>
                         </div>
-                    </div>
+                    </button>
                 `;
             }).join('');
         };
@@ -1045,6 +1078,7 @@
                 const cat = getCategory(t.type, t.categoryId);
                 if (activeTransaksiFilter.mode === 'group') return t.type === 'expense' && cat.group === activeTransaksiFilter.value;
                 if (activeTransaksiFilter.mode === 'category') return t.categoryId === activeTransaksiFilter.value;
+                if (activeTransaksiFilter.mode === 'type') return t.type === activeTransaksiFilter.value;
                 return true;
             });
         } else {
@@ -1069,7 +1103,7 @@
         el.innerHTML = list.map(t => {
             const cat = getCategory(t.type, t.categoryId);
             return `
-                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/5 transition text-left">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
                             <i class="fa-solid ${cat.icon}"></i>
@@ -1083,7 +1117,7 @@
                         <div class="font-semibold text-sm ${t.type === 'income' ? 'text-brandGreen' : 'text-white'}">${formatRp(t.type === 'income' ? t.amount : -t.amount)}</div>
                         <div class="text-xs text-gray-400">${formatShortDate(t.date)}</div>
                     </div>
-                </div>
+                </button>
             `;
         }).join('');
     }
@@ -1094,22 +1128,33 @@
         const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
         monthsSet.add(getTodayISO().slice(0, 7));
         const months = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
+
         el.innerHTML = months.map(ym => {
             const list = transactions.filter(t => t.date.startsWith(ym));
             const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
             const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
             const net = inc - exp;
             return `
-                <button type="button" onclick="openDiagram('${ym}')" class="w-full p-4 text-left hover:bg-white/5 transition">
-                    <div class="font-semibold text-sm mb-2">${formatMonthLabel(ym)}</div>
-                    <div class="flex items-center gap-4">
-                        ${buildSemiRingSVG(inc, exp)}
-                        <div class="flex-1 text-sm space-y-1">
-                            <div class="flex justify-between"><span class="text-gray-300">Pemasukan:</span><span class="text-brandGreen font-medium">${formatRp(inc)}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-300">Pengeluaran:</span><span class="text-brandRed font-medium">${formatRp(-exp)}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-300">Total:</span><span class="font-semibold ${net >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(net)}</span></div>
+                <button type="button" onclick="openDiagram('${ym}')" class="w-full p-4 flex items-center gap-4 hover:bg-white/5 transition text-left">
+                    ${buildSemiRingSVG(inc, exp)}
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-base mb-1">${formatMonthLabel(ym)}</div>
+                        <div class="space-y-0.5 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Pemasukan:</span>
+                                <span class="text-brandGreen font-medium">${formatRp(inc)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-400">Pengeluaran:</span>
+                                <span class="text-brandRed font-medium">${formatRp(-exp)}</span>
+                            </div>
+                            <div class="flex justify-between pt-0.5">
+                                <span class="text-gray-300 font-medium">Total:</span>
+                                <span class="font-semibold ${net >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(net)}</span>
+                            </div>
                         </div>
                     </div>
+                    <i class="fa-solid fa-chevron-right text-gray-500 text-xs shrink-0"></i>
                 </button>
             `;
         }).join('');
@@ -1432,6 +1477,57 @@
     const fabBackdrop = document.getElementById('fabBackdrop');
     const fabIcon = document.getElementById('fabIcon');
     let isFabOpen = false;
+    let selectedTxId = null;
+
+    function openTxOptionsModal(txId) {
+        selectedTxId = txId;
+        document.getElementById('txOptionsModal').classList.remove('hidden');
+    }
+
+    function closeTxOptionsModal() {
+        document.getElementById('txOptionsModal').classList.add('hidden');
+    }
+
+    function editSelectedTransaction() {
+        const tx = transactions.find(t => t.id === selectedTxId);
+        closeTxOptionsModal();
+        if (!tx) return;
+
+        document.getElementById('txEditId').value = tx.id;
+        document.getElementById('txType').value = tx.type;
+        document.getElementById('txCategoryId').value = tx.categoryId;
+        document.getElementById('txAmount').value = tx.amount;
+        document.getElementById('txDate').value = tx.date;
+        document.getElementById('txWallet').value = tx.wallet;
+        document.getElementById('txNote').value = tx.note || '';
+        document.getElementById('txPerson').value = tx.person || '';
+        document.getElementById('txPreviewTotal').textContent = formatRp(tx.amount);
+
+        const cat = getCategory(tx.type, tx.categoryId);
+        document.getElementById('txSelectedCatName').textContent = cat.name;
+        const iconBox = document.getElementById('txSelectedCatIcon');
+        iconBox.style.background = cat.bg;
+        iconBox.style.color = '#ffffff';
+        iconBox.innerHTML = `<i class="fa-solid ${cat.icon}"></i>`;
+        updateTxBudgetInfo();
+
+        const isInc = tx.type === 'income';
+        document.getElementById('txModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between shadow`;
+        document.getElementById('txModalTitle').textContent = isInc ? 'Edit pemasukan' : 'Edit pengeluaran';
+        document.getElementById('txSubmitBtn').className = `flex-1 py-3 rounded-full ${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white font-semibold text-sm shadow-lg hover:brightness-110 transition`;
+        document.getElementById('catModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between`;
+
+        document.getElementById('txModal').classList.remove('hidden');
+    }
+
+    function deleteSelectedTransaction() {
+        if (!selectedTxId) return;
+        transactions = transactions.filter(t => t.id !== selectedTxId);
+        saveData();
+        renderAll();
+        closeTxOptionsModal();
+        showToast('Transaksi berhasil dihapus!');
+    }
 
     function toggleFab() {
         isFabOpen = !isFabOpen;
@@ -1445,6 +1541,7 @@
 
     function openTransactionModal(type) {
         if (isFabOpen) toggleFab();
+        document.getElementById('txEditId').value = '';
         document.getElementById('txType').value = type;
         document.getElementById('txCategoryId').value = '';
         document.getElementById('txAmount').value = '';
@@ -1456,6 +1553,7 @@
         document.getElementById('txSelectedCatIcon').style.background = '#e5e7eb';
         document.getElementById('txSelectedCatIcon').style.color = '#374151';
         document.getElementById('txSelectedCatIcon').innerHTML = '<i class="fa-solid fa-shapes"></i>';
+        updateTxBudgetInfo();
 
         const isInc = type === 'income';
         document.getElementById('txModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between shadow`;
@@ -1502,22 +1600,65 @@
         iconBox.style.background = cat.bg;
         iconBox.style.color = '#ffffff';
         iconBox.innerHTML = `<i class="fa-solid ${cat.icon}"></i>`;
+        updateTxBudgetInfo();
         closeCategoryModal();
         document.getElementById('txAmount').focus();
+    }
+
+    function updateTxBudgetInfo() {
+        const el = document.getElementById('txBudgetInfo');
+        if (!el) return;
+        const type = document.getElementById('txType').value;
+        const catId = document.getElementById('txCategoryId').value;
+        const editId = document.getElementById('txEditId').value;
+        const amountInput = Number(document.getElementById('txAmount').value) || 0;
+        const dateVal = document.getElementById('txDate').value || getTodayISO();
+        const ym = dateVal.slice(0, 7);
+
+        if (type !== 'expense' || !catId) {
+            el.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
+            el.textContent = 'Tidak ada anggaran';
+            return;
+        }
+
+        const cat = getCategory('expense', catId);
+        const budget = BUDGET_LIMITS.find(b => b.group === cat.group);
+        if (!budget) {
+            el.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
+            el.textContent = 'Tidak ada anggaran';
+            return;
+        }
+
+        // Hitung total pengeluaran bulan tersebut di grup anggaran yang sama (kecuali transaksi yang sedang diedit)
+        const spentOther = transactions
+            .filter(t => t.type === 'expense' && t.id !== editId && t.date.startsWith(ym) && getCategory('expense', t.categoryId).group === budget.group)
+            .reduce((s, t) => s + t.amount, 0);
+
+        const remaining = budget.limit - spentOther - amountInput;
+        el.className = 'text-xs text-right leading-tight max-w-[150px]';
+        el.innerHTML = `
+            <div class="text-gray-400">Sisa ${budget.group}:</div>
+            <div class="font-semibold ${remaining >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(remaining)}</div>
+        `;
     }
 
     document.getElementById('txAmount').addEventListener('input', (e) => {
         const val = Number(e.target.value) || 0;
         document.getElementById('txPreviewTotal').textContent = formatRp(val);
+        updateTxBudgetInfo();
     });
+
+    document.getElementById('txDate').addEventListener('change', updateTxBudgetInfo);
 
     document.getElementById('txForm').addEventListener('submit', (e) => {
         e.preventDefault();
+        const editId = document.getElementById('txEditId').value;
         const type = document.getElementById('txType').value;
         const categoryId = document.getElementById('txCategoryId').value;
         const amount = Number(document.getElementById('txAmount').value);
         const date = document.getElementById('txDate').value;
         const wallet = document.getElementById('txWallet').value;
+        const person = document.getElementById('txPerson').value.trim();
         const note = document.getElementById('txNote').value.trim();
 
         if (!categoryId) {
@@ -1525,26 +1666,34 @@
             openCategoryModal();
             return;
         }
-        if (amount <= 0) {
-            showToast('Masukkan nominal yang valid!');
+        if (!amount || amount <= 0) {
+            showToast('Nominal harus lebih dari 0!');
             return;
         }
 
-        const newTx = {
-            id: Date.now().toString(),
-            type,
-            categoryId,
-            amount,
-            date,
-            wallet,
-            note
-        };
+        if (editId) {
+            const idx = transactions.findIndex(t => t.id === editId);
+            if (idx !== -1) {
+                transactions[idx] = { ...transactions[idx], type, categoryId, amount, date, wallet, person, note };
+            }
+            showToast('Transaksi berhasil diperbarui!');
+        } else {
+            transactions.push({
+                id: 'tx_' + Date.now(),
+                type,
+                categoryId,
+                amount,
+                date,
+                wallet,
+                person,
+                note
+            });
+            showToast('Transaksi berhasil disimpan!');
+        }
 
-        transactions.push(newTx);
         saveData();
         renderAll();
         closeTransactionModal();
-        showToast(`${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan!`);
     });
 
     // Toast notification helper
