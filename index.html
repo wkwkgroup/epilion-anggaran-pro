@@ -125,11 +125,22 @@
 
         /* Khusus cetak PDF di dalam aplikasi (solusi iOS Add to Home Screen) */
         @media print {
+            html, body {
+                background: #ffffff !important;
+                background-color: #ffffff !important;
+                color: #111111 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
             body > #appShell { display: none !important; }
             #pdfPreviewOverlay {
                 position: static !important;
                 background: #ffffff !important;
                 padding: 0 !important;
+                overflow: visible !important;
+            }
+            #pdfPreviewScroll {
+                background: #ffffff !important;
                 overflow: visible !important;
             }
             #pdfPreviewToolbar { display: none !important; }
