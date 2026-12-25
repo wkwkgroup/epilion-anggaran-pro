@@ -1371,6 +1371,33 @@
             ct.className = `text-base font-extrabold mt-0.5 ${diagType === 'expense' ? 'text-red-400' : 'text-emerald-400'}`;
 
             if (diagDoughnutInstance) diagDoughnutInstance.destroy();
+            const diagSliceLabelPlugin = {
+                id: 'diagSliceLabelPlugin',
+                afterDatasetsDraw(chart) {
+                    const { ctx } = chart;
+                    const meta = chart.getDatasetMeta(0);
+                    const dataset = chart.data.datasets[0];
+                    if (!meta || !meta.data || !dataset || total <= 0) return;
+                    ctx.save();
+                    ctx.font = 'bold 11px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    meta.data.forEach((arc, idx) => {
+                        if (idx >= 10) return;
+                        const angle = (arc.startAngle + arc.endAngle) / 2;
+                        const radius = (arc.innerRadius + arc.outerRadius) / 2;
+                        const x = arc.x + Math.cos(angle) * radius;
+                        const y = arc.y + Math.sin(angle) * radius;
+                        const label = chart.data.labels[idx] || '';
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+                        ctx.strokeText(label, x, y);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillText(label, x, y);
+                    });
+                    ctx.restore();
+                }
+            };
             diagDoughnutInstance = new Chart(document.getElementById('diagDoughnutCanvas'), {
                 type: 'doughnut',
                 data: {
@@ -1378,15 +1405,17 @@
                     datasets: [{
                         data: items.map(i => i.amount),
                         backgroundColor: items.map(i => i.cat.color),
-                        borderWidth: 0
+                        borderColor: '#1a1b1f',
+                        borderWidth: 2
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    cutout: '72%',
+                    cutout: '58%',
                     plugins: { legend: { display: false } }
-                }
+                },
+                plugins: [diagSliceLabelPlugin]
             });
 
             document.getElementById('diagCategoryList').innerHTML = items.length ? items.map(({ cat, amount }) => {
