@@ -847,8 +847,14 @@
             const dot = document.getElementById('syncStatusDot');
             if (!el) return;
             const d = new Date(lastSyncTimestamp);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = months[d.getMonth()];
+            const year = d.getFullYear();
             const hh = String(d.getHours()).padStart(2, '0');
             const mm = String(d.getMinutes()).padStart(2, '0');
+            const ss = String(d.getSeconds()).padStart(2, '0');
+            const fullTimestamp = `${day} ${month} ${year}, ${hh}:${mm}:${ss}`;
 
             const isOffline = !navigator.onLine;
             const effectiveState = isOffline ? 'offline' : state;
@@ -862,20 +868,26 @@
             }
 
             if (effectiveState === 'saving') el.textContent = 'Menyimpan...';
-            else if (effectiveState === 'offline') el.textContent = 'Mode Offline • Disimpan lokal';
+            else if (effectiveState === 'offline') el.textContent = `Mode Offline • ${fullTimestamp}`;
             else if (effectiveState === 'error') el.textContent = 'Gagal sinkronisasi • Coba lagi';
-            else el.textContent = `Tersimpan di Cloud • ${hh}:${mm}`;
+            else el.textContent = `Tersimpan di Cloud • ${fullTimestamp}`;
         }
 
         function showSyncInfo() {
             const d = new Date(lastSyncTimestamp);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = months[d.getMonth()];
+            const year = d.getFullYear();
             const hh = String(d.getHours()).padStart(2, '0');
             const mm = String(d.getMinutes()).padStart(2, '0');
+            const ss = String(d.getSeconds()).padStart(2, '0');
+            const fullTimestamp = `${day} ${month} ${year}, ${hh}:${mm}:${ss}`;
             if (!navigator.onLine) {
-                showToast('Mode Offline: Data aman tersimpan di browser');
+                showToast(`Mode Offline • Tersimpan lokal (${fullTimestamp})`);
             } else {
                 updateSyncIndicator('saved');
-                showToast(`Tersimpan di Cloud • Terakhir ${hh}:${mm}`);
+                showToast(`Tersimpan di Cloud • ${fullTimestamp}`);
             }
         }
 
