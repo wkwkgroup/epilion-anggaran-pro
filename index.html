@@ -1809,11 +1809,40 @@
             });
         }
         function exportToCSV() {
-            const rows = [['Tanggal', 'Tipe', 'Kategori', 'Nominal', 'Catatan']];
-            transactions.forEach(t => rows.push([t.date, t.type === 'expense' ? 'Pengeluaran' : 'Pemasukan', getCategory(t.categoryId).name, t.amount, (t.note || '').replace(/"/g, '""')]));
-            const blob = new Blob(['\uFEFF' + rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `epilion-transaksi-${toISODate(new Date())}.csv`; a.click(); URL.revokeObjectURL(url);
-            DataService.addLog('Export CSV', `${transactions.length} transaksi`); DataService.saveAll(); renderAlat(); showToast('CSV diunduh');
+            const rows = [['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Grup', 'Pemasukan', 'Pengeluaran', 'Bersih', 'Catatan']];
+            const sortedTx = transactions.slice().sort((a, b) => a.date.localeCompare(b.date));
+            sortedTx.forEach(t => {
+                const cat = getCategory(t.categoryId);
+                const isExp = t.type === 'expense';
+                const incVal = isExp ? 0 : t.amount;
+                const expVal = isExp ? t.amount : 0;
+                const netVal = isExp ? -t.amount : t.amount;
+                const bulan = formatMonthLabel(t.date.slice(0, 7));
+                const noteSafe = (t.note || '').replace(/"/g, '""');
+                rows.push([
+                    t.date,
+                    bulan,
+                    isExp ? 'Pengeluaran' : 'Pemasukan',
+                    cat.name,
+                    cat.group || '',
+                    incVal,
+                    expVal,
+                    netVal,
+                    noteSafe
+                ]);
+            });
+            const csv = '\uFEFF' + rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `epilion-asset-analisis-${toISODate(new Date())}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            DataService.addLog('Export CSV', `${transactions.length} transaksi (format Epilion Asset Analisis)`);
+            DataService.saveAll();
+            renderAlat();
+            showToast('CSV Epilion Asset Analisis diunduh');
         }
         function handleImportCSV(event) {
             const file = event.target.files[0]; if (!file) return;
