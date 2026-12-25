@@ -423,6 +423,140 @@
         <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none opacity-0 transition-all duration-200 bg-[#1e2028] border border-white/15 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl"></div>
 
         <!-- ======================================================= -->
+        <!-- MODAL: TAMBAH / EDIT TRANSAKSI                          -->
+        <!-- ======================================================= -->
+        <div id="txModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="modal-backdrop absolute inset-0 bg-black/70" onclick="closeTxModal()"></div>
+            <div class="modal-panel relative w-full max-w-[380px] bg-[#1a1b1f] rounded-2xl overflow-hidden border border-white/10 shadow-2xl max-h-[85vh] flex flex-col">
+                <div id="txModalHeader" class="bg-red-600 px-5 py-3.5 flex items-center justify-between transition-colors">
+                    <h3 id="txModalTitle" class="text-white font-bold text-base">Pengeluaran Baru</h3>
+                    <button type="button" onclick="closeTxModal()" class="text-white/90 hover:text-white p-1">
+                        <i class="ph-bold ph-x text-lg"></i>
+                    </button>
+                </div>
+                <form onsubmit="saveTransaction(event)" class="p-4 space-y-3 overflow-y-auto">
+                    <input type="hidden" id="txEditId">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="txTypeExpBtn" onclick="setTxModalType('expense')" class="py-2 rounded-xl text-xs font-bold bg-red-600 text-white">Pengeluaran</button>
+                        <button type="button" id="txTypeIncBtn" onclick="setTxModalType('income')" class="py-2 rounded-xl text-xs font-bold bg-[#111215] text-gray-400 border border-white/10">Pemasukan</button>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Nominal (Rp)</label>
+                        <input id="txAmountInput" type="text" inputmode="numeric" required placeholder="0" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-base font-bold text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Kategori</label>
+                        <select id="txCategorySelect" onchange="updateTxBudgetInfo()" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500"></select>
+                        <p id="txBudgetInfo" class="hidden text-[11px] text-amber-400 mt-1"></p>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Tanggal</label>
+                        <input id="txDateInput" type="date" required class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Catatan (Opsional)</label>
+                        <input id="txNoteInput" type="text" placeholder="Contoh: Makan siang" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="pt-2 flex items-center gap-2">
+                        <button type="button" id="txDeleteBtn" onclick="deleteTransactionFromModal()" class="hidden px-4 py-2.5 rounded-full border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-bold tap-scale">Hapus</button>
+                        <button type="button" onclick="closeTxModal()" class="flex-1 border border-white/25 hover:bg-white/5 text-gray-200 font-semibold py-2.5 rounded-full text-xs tap-scale">BATAL</button>
+                        <button type="submit" id="txSaveBtn" class="flex-1 bg-red-600 text-white font-bold py-2.5 rounded-full text-xs tap-scale">SIMPAN</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL: TAMBAH / EDIT ANGGARAN                           -->
+        <!-- ======================================================= -->
+        <div id="budgetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="modal-backdrop absolute inset-0 bg-black/70" onclick="closeBudgetModal()"></div>
+            <div class="modal-panel relative w-full max-w-[380px] bg-[#1a1b1f] rounded-2xl overflow-hidden border border-white/10 shadow-2xl max-h-[85vh] flex flex-col">
+                <div class="theme-header px-5 py-3.5 flex items-center justify-between">
+                    <h3 id="budgetModalTitle" class="text-white font-bold text-base">Buat Anggaran Baru</h3>
+                    <button type="button" onclick="closeBudgetModal()" class="text-white/90 hover:text-white p-1">
+                        <i class="ph-bold ph-x text-lg"></i>
+                    </button>
+                </div>
+                <form onsubmit="saveBudget(event)" class="p-4 space-y-3 overflow-y-auto">
+                    <input type="hidden" id="budgetEditId">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Nama Anggaran</label>
+                        <input id="budgetNameInput" type="text" required placeholder="Contoh: Kebutuhan" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Batas Anggaran (Rp)</label>
+                        <input id="budgetLimitInput" type="text" inputmode="numeric" required placeholder="0" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-base font-bold text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Periode</label>
+                        <select id="budgetPeriodSelect" onchange="toggleBudgetCustomDates()" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                            <option value="monthly">Bulanan</option>
+                            <option value="weekly">Mingguan</option>
+                            <option value="daily">Harian</option>
+                            <option value="custom">Kustom</option>
+                        </select>
+                    </div>
+                    <div id="budgetCustomDates" class="hidden grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] text-gray-400 mb-1">Mulai</label>
+                            <input id="budgetStartInput" type="date" class="w-full bg-[#111215] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-gray-400 mb-1">Selesai</label>
+                            <input id="budgetEndInput" type="date" class="w-full bg-[#111215] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Pilih Kategori</label>
+                        <div id="budgetCategoryCheckboxes" class="grid grid-cols-2 gap-1.5 bg-[#111215] border border-white/10 rounded-xl p-2 max-h-36 overflow-y-auto"></div>
+                    </div>
+                    <div class="pt-2 grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="closeBudgetModal()" class="border border-white/25 hover:bg-white/5 text-gray-200 font-semibold py-2.5 rounded-full text-xs tap-scale">BATAL</button>
+                        <button type="submit" class="theme-bg text-white font-bold py-2.5 rounded-full text-xs tap-scale">SIMPAN</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL: TAMBAH / EDIT KATEGORI                           -->
+        <!-- ======================================================= -->
+        <div id="newCatModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="modal-backdrop absolute inset-0 bg-black/70" onclick="closeCategoryModal()"></div>
+            <div class="modal-panel relative w-full max-w-[380px] bg-[#1a1b1f] rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+                <div class="theme-header px-5 py-3.5 flex items-center justify-between">
+                    <h3 id="catModalTitle" class="text-white font-bold text-base">Kategori Baru</h3>
+                    <button type="button" onclick="closeCategoryModal()" class="text-white/90 hover:text-white p-1">
+                        <i class="ph-bold ph-x text-lg"></i>
+                    </button>
+                </div>
+                <form onsubmit="saveCategory(event)" class="p-4 space-y-3">
+                    <input type="hidden" id="catEditId">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Tipe</label>
+                        <select id="catTypeSelect" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                            <option value="expense">Pengeluaran</option>
+                            <option value="income">Pemasukan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Nama Kategori</label>
+                        <input id="catNameInput" type="text" required placeholder="Contoh: Sarapan" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Warna</label>
+                        <input id="catColorInput" type="color" value="#ef4444" class="w-full h-10 bg-[#111215] border border-white/10 rounded-xl p-1 cursor-pointer">
+                    </div>
+                    <div class="pt-2 grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="closeCategoryModal()" class="border border-white/25 hover:bg-white/5 text-gray-200 font-semibold py-2.5 rounded-full text-xs tap-scale">BATAL</button>
+                        <button type="submit" class="theme-bg text-white font-bold py-2.5 rounded-full text-xs tap-scale">SIMPAN</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
         <!-- MODAL: KUSTOM RINGKASAN                                 -->
         <!-- ======================================================= -->
         <div id="ringkasanConfigModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
