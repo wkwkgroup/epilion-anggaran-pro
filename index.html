@@ -789,21 +789,34 @@
             window._toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
         }
         function buildDemoTransactions() {
-            const today = new Date();
-            const list = [];
-            const make = (daysAgo, type, categoryId, amount, note) => {
-                const d = new Date(today); d.setDate(today.getDate() - daysAgo);
-                list.push({ id: `demo_${daysAgo}_${categoryId}_${amount}`, type, categoryId, amount, date: toISODate(d), note });
-            };
-            make(12, 'income', 'c_gaji', 5500000, 'Gaji Bulanan');
-            make(10, 'expense', 'c_tagihan', 450000, 'Listrik & Internet');
-            make(6, 'expense', 'c_makan', 154000, 'Makan harian');
-            make(5, 'expense', 'c_makan', 154000, 'Makan siang & malam');
-            make(4, 'expense', 'c_trans', 123000, 'BBM & parkir');
-            make(3, 'expense', 'c_makan', 137000, 'Belanja makan');
-            make(2, 'income', 'c_usaha', 175000, 'Bonus proyek');
-            make(1, 'expense', 'c_makan', 127000, 'Makan malam');
-            return list;
+            return [
+                // Oktober 2026 (7 transaksi, kisaran 4 jutaan)
+                { id: 'demo_okt_1', type: 'income', categoryId: 'c_gaji', amount: 4200000, date: '2026-10-01', note: 'Gaji Bulanan Oktober' },
+                { id: 'demo_okt_2', type: 'expense', categoryId: 'c_tagihan', amount: 450000, date: '2026-10-04', note: 'Listrik & Internet' },
+                { id: 'demo_okt_3', type: 'expense', categoryId: 'c_makan', amount: 320000, date: '2026-10-08', note: 'Belanja dapur & makan' },
+                { id: 'demo_okt_4', type: 'expense', categoryId: 'c_trans', amount: 185000, date: '2026-10-12', note: 'BBM & parkir' },
+                { id: 'demo_okt_5', type: 'income', categoryId: 'c_usaha', amount: 350000, date: '2026-10-16', note: 'Bonus proyek kecil' },
+                { id: 'demo_okt_6', type: 'expense', categoryId: 'c_belanja', amount: 275000, date: '2026-10-21', note: 'Kebutuhan rumah tangga' },
+                { id: 'demo_okt_7', type: 'expense', categoryId: 'c_makan', amount: 210000, date: '2026-10-27', note: 'Makan malam keluarga' },
+
+                // November 2026 (7 transaksi, kisaran 4 jutaan)
+                { id: 'demo_nov_1', type: 'income', categoryId: 'c_gaji', amount: 4350000, date: '2026-11-01', note: 'Gaji Bulanan November' },
+                { id: 'demo_nov_2', type: 'expense', categoryId: 'c_tagihan', amount: 465000, date: '2026-11-05', note: 'Listrik, Air & WiFi' },
+                { id: 'demo_nov_3', type: 'expense', categoryId: 'c_makan', amount: 340000, date: '2026-11-09', note: 'Belanja bulanan makan' },
+                { id: 'demo_nov_4', type: 'expense', categoryId: 'c_trans', amount: 210000, date: '2026-11-14', note: 'Bensin & servis ringan' },
+                { id: 'demo_nov_5', type: 'income', categoryId: 'c_usaha', amount: 280000, date: '2026-11-18', note: 'Komisi sampingan' },
+                { id: 'demo_nov_6', type: 'expense', categoryId: 'c_belanja', amount: 310000, date: '2026-11-22', note: 'Perlengkapan harian' },
+                { id: 'demo_nov_7', type: 'expense', categoryId: 'c_makan', amount: 195000, date: '2026-11-28', note: 'Makan siang & kopi' },
+
+                // Desember 2026 (7 transaksi, kisaran 4 jutaan)
+                { id: 'demo_des_1', type: 'income', categoryId: 'c_gaji', amount: 4400000, date: '2026-12-01', note: 'Gaji Bulanan Desember' },
+                { id: 'demo_des_2', type: 'expense', categoryId: 'c_tagihan', amount: 480000, date: '2026-12-05', note: 'Listrik & Internet' },
+                { id: 'demo_des_3', type: 'expense', categoryId: 'c_makan', amount: 360000, date: '2026-12-10', note: 'Belanja makan mingguan' },
+                { id: 'demo_des_4', type: 'expense', categoryId: 'c_trans', amount: 195000, date: '2026-12-14', note: 'BBM & tol' },
+                { id: 'demo_des_5', type: 'income', categoryId: 'c_usaha', amount: 420000, date: '2026-12-18', note: 'Bonus akhir tahun' },
+                { id: 'demo_des_6', type: 'expense', categoryId: 'c_belanja', amount: 350000, date: '2026-12-22', note: 'Belanja kebutuhan akhir tahun' },
+                { id: 'demo_des_7', type: 'expense', categoryId: 'c_makan', amount: 225000, date: '2026-12-25', note: 'Makan bersama' }
+            ];
         }
         const DataService = {
             loadAll() {
@@ -1818,7 +1831,7 @@
                 return;
             }
             closeExportModal();
-            if (format === 'pdf') exportToPDF(list, label);
+            if (format === 'pdf') exportToPDF(list, label, slug);
             else exportToCSV(list, label, slug);
         }
 
@@ -1863,23 +1876,60 @@
             const file = event.target.files[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = e => {
-                const lines = String(e.target.result || '').split(/\r?\n/).filter(Boolean); let added = 0;
-                DataService.addLog('Import CSV', `${added} transaksi`); DataService.saveAll(); renderAll(); showToast(`${added} transaksi diimpor`); event.target.value = '';
+                try {
+                    const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).filter(l => l.trim());
+                    let imported = 0;
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
+                        if (!cols || cols.length < 7) continue;
+                        const clean = v => String(v || '').replace(/^"|"$/g, '').replace(/""/g, '"').trim();
+                        const date = clean(cols[0]);
+                        const tipe = clean(cols[2]).toLowerCase();
+                        const catName = clean(cols[3]);
+                        const incVal = Number(clean(cols[5]).replace(/[^\d.-]/g, '')) || 0;
+                        const expVal = Number(clean(cols[6]).replace(/[^\d.-]/g, '')) || 0;
+                        const note = cols[8] ? clean(cols[8]) : '';
+                        const isExp = tipe.includes('keluar') || expVal > 0;
+                        const amount = isExp ? Math.abs(expVal) : Math.abs(incVal);
+                        if (!date || amount <= 0) continue;
+                        let cat = categories.find(c => c.name.toLowerCase() === catName.toLowerCase() && c.type === (isExp ? 'expense' : 'income'));
+                        if (!cat) {
+                            cat = { id: 'cat_' + Date.now() + '_' + i, name: catName || (isExp ? 'Lainnya' : 'Pemasukan'), type: isExp ? 'expense' : 'income', color: isExp ? '#ef4444' : '#16a34a', icon: isExp ? 'ph-tag' : 'ph-wallet' };
+                            categories.push(cat);
+                        }
+                        transactions.push({ id: 'tx_imp_' + Date.now() + '_' + i, type: isExp ? 'expense' : 'income', categoryId: cat.id, amount, date, note });
+                        imported++;
+                    }
+                    DataService.addLog('Import CSV', `${imported} transaksi diimpor`);
+                    DataService.saveAll();
+                    renderAll();
+                    showToast(`${imported} transaksi berhasil diimpor`);
+                } catch {
+                    showToast('Gagal membaca file CSV');
+                } finally {
+                    event.target.value = '';
+                }
             };
             reader.readAsText(file);
         }
-        function exportToPDF(customList, periodLabel) {
+        function exportToPDF(customList, periodLabel, fileSlug) {
             const sourceList = Array.isArray(customList) ? customList : transactions;
             const totalInc = sourceList.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
             const totalExp = sourceList.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
             const net = totalInc - totalExp;
+
+            const safeSlug = String(fileSlug || toISODate(new Date())).replace(/[^\w-]+/g, '-');
+            const recipientName = (userProfile && userProfile.name) ? userProfile.name : 'Pengguna';
+            const pdfFileTitle = `Epilion Anggaran Pro - ${periodLabel || safeSlug} - ${recipientName}`;
+            if (!window._originalDocTitle) window._originalDocTitle = document.title;
+            document.title = pdfFileTitle;
 
             const now = new Date();
             const currentYear = now.getFullYear();
             const copyrightYear = currentYear > 2026 ? `2026 - ${currentYear}` : '2026';
             const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             const printTimestamp = `${String(now.getDate()).padStart(2, '0')} ${months[now.getMonth()]} ${currentYear}, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-            const recipientName = (userProfile && userProfile.name) ? userProfile.name : 'Pengguna';
 
             const formatExactDate = iso => {
                 if (!iso) return '-';
@@ -1892,7 +1942,7 @@
                 return `<tr><td>${formatExactDate(t.date)}</td><td>${cat.name}</td><td>${t.note || '-'}</td><td style="color:#16a34a">${t.type==='income'?'+'+formatRp(t.amount):'-Rp 0'}</td><td style="color:#dc2626">${t.type==='expense'?formatRp(-t.amount):'-Rp 0'}</td><td style="font-weight:700">${t.type==='income'?'+'+formatRp(t.amount):formatRp(-t.amount)}</td></tr>`;
             }).join('');
             const watermarkItems = Array.from({ length: 48 }, () => `<span>Epilion Grup Indonesia</span>`).join('');
-            const pdfHtml = `<html><head><title>Laporan Resmi - Epilion</title><style>*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111;position:relative;margin:0;background:#fff;overflow-x:hidden}.watermark-layer{position:fixed;top:-15vh;left:-15vw;width:130vw;height:130vh;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;justify-items:center;gap:42px 18px;pointer-events:none;z-index:0;transform:rotate(-28deg)}.watermark-layer span{font-size:21px;font-weight:800;color:rgba(15,23,42,0.16);white-space:nowrap;user-select:none;letter-spacing:0.6px}.content{position:relative;z-index:1}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px;background:rgba(255,255,255,0.55)}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;background:transparent}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left;background:transparent}th{background:rgba(243,244,246,0.55)}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><div class="watermark-layer">${watermarkItems}</div><div class="content"><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Keuangan</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></div></body></html>`;
+            const pdfHtml = `<html><head><title>${pdfFileTitle}</title><style>*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111;position:relative;margin:0;background:#fff;overflow-x:hidden}.watermark-layer{position:fixed;top:-15vh;left:-15vw;width:130vw;height:130vh;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;justify-items:center;gap:42px 18px;pointer-events:none;z-index:0;transform:rotate(-28deg)}.watermark-layer span{font-size:21px;font-weight:800;color:rgba(15,23,42,0.16);white-space:nowrap;user-select:none;letter-spacing:0.6px}.content{position:relative;z-index:1}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px;background:rgba(255,255,255,0.55)}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;background:transparent}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left;background:transparent}th{background:rgba(243,244,246,0.55)}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><div class="watermark-layer">${watermarkItems}</div><div class="content"><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Keuangan</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></div></body></html>`;
 
             // Tutup overlay lama jika masih ada
             const oldOverlay = document.getElementById('pdfPreviewOverlay');
@@ -1912,7 +1962,7 @@
                         <i class="ph-bold ph-printer text-sm"></i> Cetak / PDF
                     </button>
                 </div>
-                <div id="pdfPreviewScroll" class="relative z-10 flex-1 overflow-y-auto bg-white">
+                <div id="pdfPreviewScroll" class="relative z-10 flex-1 overflow-auto bg-white" style="-webkit-overflow-scrolling:touch;">
                     <div id="pdfPreviewContent"></div>
                 </div>
             `;
@@ -1926,7 +1976,7 @@
                     .replace(/\.watermark-layer\{position:fixed;/g, '.watermark-layer{position:absolute;')
                 : '';
             document.getElementById('pdfPreviewContent').innerHTML =
-                `<style>${scopedCss} #pdfPreviewContent{color:#111111 !important;background:#ffffff !important;min-height:100%;overflow:hidden !important;} #pdfPreviewContent h2,#pdfPreviewContent p,#pdfPreviewContent td,#pdfPreviewContent th,#pdfPreviewContent .recipient,#pdfPreviewContent .pdf-footer,#pdfPreviewContent .doc-label{color:#111111;} #pdfPreviewContent .watermark-layer span{color:rgba(15,23,42,0.10) !important;}</style>` +
+                `<style>${scopedCss} #pdfPreviewContent{color:#111111 !important;background:#ffffff !important;min-height:100%;min-width:680px;width:100%;overflow:hidden !important;} @media print{#pdfPreviewContent{min-width:0 !important;width:100% !important;}} #pdfPreviewContent h2,#pdfPreviewContent p,#pdfPreviewContent td,#pdfPreviewContent th,#pdfPreviewContent .recipient,#pdfPreviewContent .pdf-footer,#pdfPreviewContent .doc-label{color:#111111;} #pdfPreviewContent .watermark-layer span{color:rgba(15,23,42,0.10) !important;}</style>` +
                 (bodyMatch ? bodyMatch[1] : pdfHtml);
 
             DataService.addLog('Export PDF', `Dokumen Laporan Resmi (${periodLabel || 'Semua Data'})`);
@@ -1936,6 +1986,9 @@
         function closePdfPreview() {
             const overlay = document.getElementById('pdfPreviewOverlay');
             if (overlay) overlay.remove();
+            if (window._originalDocTitle) {
+                document.title = window._originalDocTitle;
+            }
         }
         function printPdfPreview() {
             window.print();
