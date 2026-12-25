@@ -122,6 +122,24 @@
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
         }
         .fab-open .fab-menu-item { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+
+        /* Khusus cetak PDF di dalam aplikasi (solusi iOS Add to Home Screen) */
+        @media print {
+            body > #appShell { display: none !important; }
+            #pdfPreviewOverlay {
+                position: static !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #pdfPreviewToolbar { display: none !important; }
+            #pdfPreviewFrame {
+                border: none !important;
+                box-shadow: none !important;
+                height: auto !important;
+                min-height: 100vh !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1862,11 +1880,54 @@
                 const cat = getCategory(t.categoryId);
                 return `<tr><td>${formatExactDate(t.date)}</td><td>${cat.name}</td><td>${t.note || '-'}</td><td style="color:#16a34a">${t.type==='income'?'+'+formatRp(t.amount):'-Rp 0'}</td><td style="color:#dc2626">${t.type==='expense'?formatRp(-t.amount):'-Rp 0'}</td><td style="font-weight:700">${t.type==='income'?'+'+formatRp(t.amount):formatRp(-t.amount)}</td></tr>`;
             }).join('');
-            const win = window.open('', '_blank'); if (!win) { showToast('Izinkan pop-up untuk Export PDF'); return; }
             const watermarkItems = Array.from({ length: 48 }, () => `<span>Epilion Grup Indonesia</span>`).join('');
-            win.document.write(`<html><head><title>Laporan Resmi - Epilion</title><style>*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111;position:relative;margin:0;background:#fff;overflow-x:hidden}.watermark-layer{position:fixed;top:-15vh;left:-15vw;width:130vw;height:130vh;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;justify-items:center;gap:42px 18px;pointer-events:none;z-index:0;transform:rotate(-28deg)}.watermark-layer span{font-size:21px;font-weight:800;color:rgba(15,23,42,0.16);white-space:nowrap;user-select:none;letter-spacing:0.6px}.content{position:relative;z-index:1}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px;background:rgba(255,255,255,0.55)}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;background:transparent}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left;background:transparent}th{background:rgba(243,244,246,0.55)}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><div class="watermark-layer">${watermarkItems}</div><div class="content"><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Keuangan</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></div></body></html>`);
-            win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
-            DataService.addLog('Export PDF', `Dokumen Laporan Resmi (${periodLabel || 'Semua Data'})`); DataService.saveAll(); renderAlat();
+            const pdfHtml = `<html><head><title>Laporan Resmi - Epilion</title><style>*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111;position:relative;margin:0;background:#fff;overflow-x:hidden}.watermark-layer{position:fixed;top:-15vh;left:-15vw;width:130vw;height:130vh;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;justify-items:center;gap:42px 18px;pointer-events:none;z-index:0;transform:rotate(-28deg)}.watermark-layer span{font-size:21px;font-weight:800;color:rgba(15,23,42,0.16);white-space:nowrap;user-select:none;letter-spacing:0.6px}.content{position:relative;z-index:1}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px;background:rgba(255,255,255,0.55)}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;background:transparent}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left;background:transparent}th{background:rgba(243,244,246,0.55)}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><div class="watermark-layer">${watermarkItems}</div><div class="content"><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Keuangan</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></div></body></html>`;
+
+            // Tutup overlay lama jika masih ada
+            const oldOverlay = document.getElementById('pdfPreviewOverlay');
+            if (oldOverlay) oldOverlay.remove();
+
+            // Tampilkan pratinjau PDF di dalam aplikasi (aman untuk iOS Add to Home Screen)
+            const overlay = document.createElement('div');
+            overlay.id = 'pdfPreviewOverlay';
+            overlay.className = 'fixed inset-0 z-[100] bg-[#0f1012] flex flex-col';
+            overlay.innerHTML = `
+                <div id="pdfPreviewToolbar" class="relative z-20 theme-header px-3 py-3 flex items-center justify-between gap-2 shadow-lg shrink-0">
+                    <button type="button" onclick="closePdfPreview()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold tap-scale">
+                        <i class="ph-bold ph-arrow-left text-sm"></i> Kembali
+                    </button>
+                    <span class="text-white text-xs font-bold truncate">Pratinjau PDF</span>
+                    <button type="button" onclick="printPdfPreview()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#1580ee] text-xs font-bold shadow tap-scale">
+                        <i class="ph-bold ph-printer text-sm"></i> Cetak / PDF
+                    </button>
+                </div>
+                <div id="pdfPreviewScroll" class="relative z-10 flex-1 overflow-y-auto bg-white">
+                    <div id="pdfPreviewContent"></div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+            // Ekstrak isi <body> dan <style> dari pdfHtml agar window.print() bekerja di iOS & Desktop
+            const styleMatch = pdfHtml.match(/<style>([\s\S]*?)<\/style>/i);
+            const bodyMatch = pdfHtml.match(/<body>([\s\S]*?)<\/body>/i);
+            const scopedCss = styleMatch
+                ? styleMatch[1]
+                    .replace(/body\{/g, '#pdfPreviewContent{')
+                    .replace(/\.watermark-layer\{position:fixed;/g, '.watermark-layer{position:absolute;')
+                : '';
+            document.getElementById('pdfPreviewContent').innerHTML =
+                `<style>${scopedCss} #pdfPreviewContent{color:#111111 !important;background:#ffffff !important;min-height:100%;overflow:hidden !important;} #pdfPreviewContent h2,#pdfPreviewContent p,#pdfPreviewContent td,#pdfPreviewContent th,#pdfPreviewContent .recipient,#pdfPreviewContent .pdf-footer,#pdfPreviewContent .doc-label{color:#111111;} #pdfPreviewContent .watermark-layer span{color:rgba(15,23,42,0.10) !important;}</style>` +
+                (bodyMatch ? bodyMatch[1] : pdfHtml);
+
+            DataService.addLog('Export PDF', `Dokumen Laporan Resmi (${periodLabel || 'Semua Data'})`);
+            DataService.saveAll();
+            renderAlat();
+        }
+        function closePdfPreview() {
+            const overlay = document.getElementById('pdfPreviewOverlay');
+            if (overlay) overlay.remove();
+        }
+        function printPdfPreview() {
+            window.print();
         }
 
         function renderAlat() {
