@@ -452,6 +452,11 @@
                     <div>
                         <label class="block text-[11px] text-gray-400 mb-1">Tanggal</label>
                         <input id="txDateInput" type="date" required class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500">
+                        <div class="flex items-center gap-1.5 mt-1.5">
+                            <button type="button" onclick="setTxQuickDate(0)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-gray-200 tap-scale">Hari ini</button>
+                            <button type="button" onclick="setTxQuickDate(-1)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-gray-200 tap-scale">Kemarin</button>
+                            <button type="button" onclick="setTxQuickDate(-2)" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-gray-200 tap-scale">2 hari lalu</button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-[11px] text-gray-400 mb-1">Catatan (Opsional)</label>
@@ -1527,6 +1532,12 @@
                 document.getElementById('txDeleteBtn').classList.add('hidden');
             }
             openModalEl('txModal');
+        }
+        function setTxQuickDate(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            document.getElementById('txDateInput').value = toISODate(d);
+            updateTxBudgetInfo();
         }
         function closeTxModal() { closeModalEl('txModal'); }
 
