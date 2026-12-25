@@ -1787,6 +1787,94 @@
             modal.classList.remove('modal-open');
             setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 180);
         }
+        function updatePageColor(color) {
+            layoutConfig.themeColor = color;
+            const picker = document.getElementById('customThemeColorPicker');
+            if (picker) picker.value = color;
+            DataService.saveAll();
+            applyLayout();
+            showToast('Warna tema diperbarui');
+        }
+        function renderLayoutModalItems() {
+            const container = document.getElementById('layoutModalItems');
+            if (!container) return;
+            container.innerHTML = layoutConfig.order.map((item, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-[#111215] border border-white/10 rounded-xl px-3 py-2.5">
+                    <label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">
+                        <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleCardVisible(${idx}, this.checked)" class="accent-sky-500 shrink-0">
+                        <span class="text-xs font-semibold text-gray-200 truncate">${item.label}</span>
+                    </label>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="moveCardOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-gray-200 tap-scale" aria-label="Naikkan">
+                            <i class="ph-bold ph-arrow-up text-xs"></i>
+                        </button>
+                        <button type="button" onclick="moveCardOrder(${idx}, 1)" ${idx === layoutConfig.order.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-gray-200 tap-scale" aria-label="Turunkan">
+                            <i class="ph-bold ph-arrow-down text-xs"></i>
+                        </button>
+                    </div>
+                </div>`).join('');
+        }
+        function toggleCardVisible(idx, checked) {
+            if (!layoutConfig.order[idx]) return;
+            layoutConfig.order[idx].visible = checked;
+            DataService.saveAll();
+            applyLayout();
+        }
+        function moveCardOrder(idx, delta) {
+            const targetIdx = idx + delta;
+            if (targetIdx < 0 || targetIdx >= layoutConfig.order.length) return;
+            const temp = layoutConfig.order[idx];
+            layoutConfig.order[idx] = layoutConfig.order[targetIdx];
+            layoutConfig.order[targetIdx] = temp;
+            DataService.saveAll();
+            applyLayout();
+            renderLayoutModalItems();
+        }
+        function openRingkasanConfigModal() {
+            const sel = document.getElementById('ringkasanCountSelect');
+            if (sel) sel.value = String([2, 4, 6].includes(ringkasanSlots.length) ? ringkasanSlots.length : 6);
+            renderRingkasanConfigSlots();
+            const modal = document.getElementById('ringkasanConfigModal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            requestAnimationFrame(() => modal.classList.add('modal-open'));
+        }
+        function closeRingkasanConfigModal() {
+            const modal = document.getElementById('ringkasanConfigModal');
+            modal.classList.remove('modal-open');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 180);
+        }
+        function renderRingkasanConfigSlots() {
+            const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
+            const container = document.getElementById('ringkasanConfigSlots');
+            if (!container) return;
+            const optionsHtml = RINGKASAN_OPTIONS.map(opt => `<option value="${opt.id}">${opt.label}</option>`).join('');
+            let html = '';
+            for (let i = 0; i < count; i++) {
+                const currentVal = ringkasanSlots[i] || DEFAULT_RINGKASAN_SLOTS[i] || 'thisMonth';
+                html += `
+                    <div class="flex items-center justify-between gap-3 bg-[#111215] border border-white/10 rounded-xl px-3 py-2">
+                        <span class="text-xs font-semibold text-gray-300">Item ${i + 1}</span>
+                        <select id="ringkasanSlot_${i}" class="bg-[#1a1b1f] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none">
+                            ${optionsHtml.replace(`value="${currentVal}"`, `value="${currentVal}" selected`)}
+                        </select>
+                    </div>`;
+            }
+            container.innerHTML = html;
+        }
+        function saveRingkasanConfig() {
+            const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
+            const newSlots = [];
+            for (let i = 0; i < count; i++) {
+                const el = document.getElementById(`ringkasanSlot_${i}`);
+                newSlots.push(el ? el.value : (DEFAULT_RINGKASAN_SLOTS[i] || 'thisMonth'));
+            }
+            ringkasanSlots = newSlots;
+            DataService.addLog('Edit Ringkasan', `${count} item ditampilkan`);
+            DataService.saveAll();
+            closeRingkasanConfigModal();
+            renderIkhtisar();
+            showToast('Ringkasan diperbarui');
+        }
         function openExportModal(format) {
             document.getElementById('exportFormatInput').value = format;
             document.getElementById('exportModalTitle').textContent = format === 'pdf' ? 'Export PDF' : 'Export CSV';
@@ -1915,7 +2003,7 @@
 
             const rowsHtml = sourceList.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => `<tr><td>${formatDisplayDate(t.date)}</td><td>${getCategory(t.categoryId).name} ${t.note ? `(${t.note})` : ''}</td><td style="color:#16a34a">${t.type==='income'?'+'+formatRp(t.amount):'-Rp 0'}</td><td style="color:#dc2626">${t.type==='expense'?formatRp(-t.amount):'-Rp 0'}</td><td style="font-weight:700">${t.type==='income'?'+'+formatRp(t.amount):formatRp(-t.amount)}</td></tr>`).join('');
             const win = window.open('', '_blank'); if (!win) { showToast('Izinkan pop-up untuk Export PDF'); return; }
-            win.document.write(`<html><head><title>Laporan Resmi - Epilion</title><style>body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left}th{background:#f3f4f6}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Laba Bersih</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></body></html>`);
+            win.document.write(`<html><head><title>Laporan Resmi - Epilion</title><style>body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left}th{background:#f3f4f6}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Keuangan</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></body></html>`);
             win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
             DataService.addLog('Export PDF', `Dokumen Laporan Resmi (${periodLabel || 'Semua Data'})`); DataService.saveAll(); renderAlat();
         }
