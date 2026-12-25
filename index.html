@@ -1425,6 +1425,9 @@
 
     function renderAnggaran() {
         const curYM = getTodayISO().slice(0, 7);
+        const [curY, curM] = curYM.split('-').map(Number);
+        const lastDay = String(new Date(curY, curM, 0).getDate()).padStart(2, '0');
+        // Hanya hitung pengeluaran di bulan berjalan -> otomatis mulai dari Rp0 saat ganti bulan
         const monthExp = transactions.filter(t => t.type === 'expense' && t.date.startsWith(curYM));
         let grandSpent = 0;
         let grandLimit = 0;
@@ -1454,7 +1457,7 @@
                             <div class="flex justify-between text-xs text-gray-400">
                                 <span>01/${curYM.slice(5)}/${curYM.slice(2,4)}</span>
                                 <span class="font-semibold ${pct > 100 ? 'text-brandRed' : 'text-gray-200'}">${pct}%</span>
-                                <span>31/${curYM.slice(5)}/${curYM.slice(2,4)}</span>
+                                <span>${lastDay}/${curYM.slice(5)}/${curYM.slice(2,4)}</span>
                             </div>
                             <div class="w-full h-2.5 bg-black/60 rounded-full overflow-hidden">
                                 <div class="h-full rounded-full ${pct > 100 ? 'bg-brandRed' : 'bg-brandGreen'}" style="width:${Math.min(pct, 100)}%"></div>
@@ -1507,11 +1510,19 @@
                         <div class="text-xs text-gray-400 truncate">${c.group || ''}</div>
                     </div>
                 </div>
-                <button type="button" onclick="deleteCategory('${activeCatTab}', '${c.id}')" class="p-2 text-red-400 hover:bg-white/5 rounded-lg transition">
-                    <i class="fa-solid fa-trash-can"></i>
+                <button type="button" onclick="deleteCategory('${activeCatTab}', '${c.id}')" class="p-2 text-red-400 hover:bg-red-500/10 rounded-lg transition" title="Hapus kategori">
+                    <i class="fa-solid fa-trash-can text-sm"></i>
                 </button>
             </div>
         `).join('');
+    }
+
+    function deleteCategory(type, id) {
+        if (!CATEGORIES[type]) return;
+        CATEGORIES[type] = CATEGORIES[type].filter(c => c.id !== id);
+        saveData();
+        renderAll();
+        showToast('Kategori dihapus & data tersinkronisasi!');
     }
 
     function openNewCategoryModal() {
@@ -1715,129 +1726,45 @@
         saveData();
         renderAll();
         closeTxOptionsModal();
-        showToast('Transaksi berhasil dihapus!');
-    }
-
-    function toggleFab() {
-        isFabOpen = !isFabOpen;
-        fabMenu.classList.toggle('hidden', !isFabOpen);
-        fabMenu.classList.toggle('flex', isFabOpen);
-        fabBackdrop.classList.toggle('hidden', !isFabOpen);
-        fabIcon.style.transform = isFabOpen ? 'rotate(45deg)' : 'rotate(0deg)';
-    }
-    document.getElementById('fabMainBtn').addEventListener('click', toggleFab);
-    fabBackdrop.addEventListener('click', toggleFab);
-
-    function openTransactionModal(type) {
-        if (isFabOpen) toggleFab();
-        document.getElementById('txEditId').value = '';
-        document.getElementById('txType').value = type;
-        document.getElementById('txCategoryId').value = '';
-        document.getElementById('txAmount').value = '';
-        document.getElementById('txPerson').value = '';
-        document.getElementById('txNote').value = '';
-        document.getElementById('txDate').value = getTodayISO(); // Otomatis hari ini
-        document.getElementById('txPreviewTotal').textContent = 'Rp0';
-        document.getElementById('txSelectedCatName').textContent = 'Pilih kategori';
-        document.getElementById('txSelectedCatIcon').style.background = '#e5e7eb';
-        document.getElementById('txSelectedCatIcon').style.color = '#374151';
-        document.getElementById('txSelectedCatIcon').innerHTML = '<i class="fa-solid fa-shapes"></i>';
-        updateTxBudgetInfo();
-
-        const isInc = type === 'income';
-        document.getElementById('txModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between shadow`;
-        document.getElementById('txModalTitle').textContent = isInc ? 'Pemasukan baru' : 'Pengeluaran baru';
-        document.getElementById('txSubmitBtn').className = `flex-1 py-3 rounded-full ${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white font-semibold text-sm shadow-lg hover:brightness-110 transition`;
-        document.getElementById('catModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between`;
-
-        document.getElementById('txModal').classList.remove('hidden');
-        // Langsung tampilkan pop-up kategori sesuai alur user
-        openCategoryModal();
-    }
-
-    function closeTransactionModal() {
-        document.getElementById('txModal').classList.add('hidden');
-    }
-
-    function openCategoryModal() {
-        const type = document.getElementById('txType').value;
-        const cats = CATEGORIES[type] || [];
-        document.getElementById('catModalList').innerHTML = cats.map(c => `
-            <button type="button" onclick="selectCategory('${c.id}')" class="w-full px-4 py-3 flex items-center justify-between hover:bg-white/5 transition text-left">
-                <div class="flex items-center gap-3.5">
-                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shadow" style="background:${c.bg}">
-                        <i class="fa-solid ${c.icon}"></i>
-                    </div>
-                    <span class="font-medium text-gray-100">${c.name}</span>
-                </div>
-                <i class="fa-solid fa-chevron-down text-xs text-gray-500"></i>
-            </button>
-        `).join('');
-        document.getElementById('categoryModal').classList.remove('hidden');
-    }
-
-    function closeCategoryModal() {
-        document.getElementById('categoryModal').classList.add('hidden');
-    }
-
-    function selectCategory(catId) {
-        const type = document.getElementById('txType').value;
-        const cat = getCategory(type, catId);
-        document.getElementById('txCategoryId').value = cat.id;
-        document.getElementById('txSelectedCatName').textContent = cat.name;
-        const iconBox = document.getElementById('txSelectedCatIcon');
-        iconBox.style.background = cat.bg;
-        iconBox.style.color = '#ffffff';
-        iconBox.innerHTML = `<i class="fa-solid ${cat.icon}"></i>`;
-        updateTxBudgetInfo();
-        closeCategoryModal();
-        document.getElementById('txAmount').focus();
+        showToast('Transaksi berhasil dihapus.');
     }
 
     function updateTxBudgetInfo() {
-        const el = document.getElementById('txBudgetInfo');
-        if (!el) return;
+        const infoEl = document.getElementById('txBudgetInfo');
+        if (!infoEl) return;
         const type = document.getElementById('txType').value;
         const catId = document.getElementById('txCategoryId').value;
-        const editId = document.getElementById('txEditId').value;
-        const amountInput = Number(document.getElementById('txAmount').value) || 0;
-        const dateVal = document.getElementById('txDate').value || getTodayISO();
-        const ym = dateVal.slice(0, 7);
-
         if (type !== 'expense' || !catId) {
-            el.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
-            el.textContent = 'Tidak ada anggaran';
+            infoEl.textContent = 'Tidak ada anggaran';
+            infoEl.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
             return;
         }
-
         const cat = getCategory('expense', catId);
         const budget = BUDGET_LIMITS.find(b => b.group === cat.group);
         if (!budget) {
-            el.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
-            el.textContent = 'Tidak ada anggaran';
+            infoEl.textContent = 'Tidak ada anggaran';
+            infoEl.className = 'text-xs text-gray-400 text-right leading-tight max-w-[140px]';
             return;
         }
-
-        // Hitung total pengeluaran bulan tersebut di grup anggaran yang sama (kecuali transaksi yang sedang diedit)
-        const spentOther = transactions
+        const dateVal = document.getElementById('txDate').value || getTodayISO();
+        const ym = dateVal.slice(0, 7);
+        const editId = document.getElementById('txEditId').value;
+        const spent = transactions
             .filter(t => t.type === 'expense' && t.id !== editId && t.date.startsWith(ym) && getCategory('expense', t.categoryId).group === budget.group)
             .reduce((s, t) => s + t.amount, 0);
-
-        const remaining = budget.limit - spentOther - amountInput;
-        el.className = 'text-xs text-right leading-tight max-w-[150px]';
-        el.innerHTML = `
-            <div class="text-gray-400">Sisa ${budget.group}:</div>
-            <div class="font-semibold ${remaining >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(remaining)}</div>
-        `;
+        const currentInput = Number(document.getElementById('txAmount').value) || 0;
+        const remaining = budget.limit - spent - currentInput;
+        infoEl.innerHTML = `<span class="text-gray-400">Sisa ${budget.group}:</span><br><span class="font-semibold ${remaining < 0 ? 'text-brandRed' : 'text-brandGreen'}">${formatRp(remaining)}</span>`;
+        infoEl.className = 'text-xs text-right leading-tight max-w-[140px]';
     }
 
+    document.getElementById('txDate').addEventListener('change', updateTxBudgetInfo);
     document.getElementById('txAmount').addEventListener('input', (e) => {
         const val = Number(e.target.value) || 0;
-        document.getElementById('txPreviewTotal').textContent = formatRp(val);
+        const previewEl = document.getElementById('txPreviewTotal');
+        if (previewEl) previewEl.textContent = formatRp(val);
         updateTxBudgetInfo();
     });
-
-    document.getElementById('txDate').addEventListener('change', updateTxBudgetInfo);
 
     document.getElementById('txForm').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1847,36 +1774,22 @@
         const amount = Number(document.getElementById('txAmount').value);
         const date = document.getElementById('txDate').value;
         const wallet = document.getElementById('txWallet').value;
-        const person = document.getElementById('txPerson').value.trim();
         const note = document.getElementById('txNote').value.trim();
+        const person = document.getElementById('txPerson').value.trim();
 
-        if (!categoryId) {
-            showToast('Silakan pilih kategori terlebih dahulu!');
-            openCategoryModal();
-            return;
-        }
-        if (!amount || amount <= 0) {
-            showToast('Nominal harus lebih dari 0!');
+        if (!categoryId || !amount || amount <= 0 || !date) {
+            showToast('Pilih kategori dan isi nominal dengan benar.');
             return;
         }
 
         if (editId) {
             const idx = transactions.findIndex(t => t.id === editId);
-            if (idx !== -1) {
-                transactions[idx] = { ...transactions[idx], type, categoryId, amount, date, wallet, person, note };
+            if (idx >= 0) {
+                transactions[idx] = { ...transactions[idx], type, categoryId, amount, date, wallet, note, person };
             }
             showToast('Transaksi berhasil diperbarui!');
         } else {
-            transactions.push({
-                id: 'tx_' + Date.now(),
-                type,
-                categoryId,
-                amount,
-                date,
-                wallet,
-                person,
-                note
-            });
+            transactions.push({ id: 'tx_' + Date.now(), type, categoryId, amount, date, wallet, note, person });
             showToast('Transaksi berhasil disimpan!');
         }
 
