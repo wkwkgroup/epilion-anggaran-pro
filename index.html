@@ -36,6 +36,7 @@
             width: 100%;
             max-width: 480px;
             min-height: 100vh;
+            min-height: 100dvh;
             margin: 0 auto;
             background-color: var(--bg-main);
             position: relative;
@@ -52,7 +53,10 @@
         html:not(.dark) .theme-header .text-white,
         html:not(.dark) .theme-bg .text-white,
         html:not(.dark) .theme-header.text-white,
-        html:not(.dark) .theme-bg.text-white { color: #ffffff; }
+        html:not(.dark) .theme-bg.text-white,
+        html:not(.dark) .bg-red-600 .text-white,
+        html:not(.dark) .bg-emerald-600 .text-white,
+        html:not(.dark) .bg-sky-600 .text-white { color: #ffffff; }
         html:not(.dark) .text-gray-200,
         html:not(.dark) .text-gray-300 { color: #374151; }
         html:not(.dark) .text-gray-400,
@@ -65,6 +69,7 @@
         html:not(.dark) .bg-\[\#16171b\] { background-color: #f9fafb; }
         html:not(.dark) .bg-\[\#111215\],
         html:not(.dark) .bg-\[\#0c0d10\] { background-color: #ffffff; color: #111827; }
+        html:not(.dark) .bg-black\/30 { background-color: rgba(0, 0, 0, 0.06); }
         html:not(.dark) .bg-white\/5,
         html:not(.dark) .bg-white\/10,
         html:not(.dark) .bg-white\/\[0\.03\] { background-color: rgba(0, 0, 0, 0.04); }
@@ -80,6 +85,13 @@
         html:not(.dark) input,
         html:not(.dark) select,
         html:not(.dark) textarea { color: #111827; }
+        html:not(.dark) #toast { background-color: #1f2937; color: #ffffff; border-color: rgba(255, 255, 255, 0.1); }
+        html:not(.dark) ::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.18); }
+        /* Safe area untuk layar mobile dengan navigation bar / notch */
+        .safe-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+        @media (max-width: 390px) {
+            #ringkasanGrid .text-\[10px\] { font-size: 9.5px; }
+        }
         .card {
             background-color: var(--bg-card);
             border: 1px solid var(--border-subtle);
@@ -123,10 +135,10 @@
                 </button>
                 <div class="min-w-0">
                     <h1 id="headerTitle" class="text-white font-bold text-lg leading-tight truncate">Ikhtisar</h1>
-                    <div class="flex items-center gap-1.5 text-[11px] text-white/85">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 inline-block"></span>
-                        <span id="syncStatusText" class="truncate">Tersinkronisasi • Baru saja</span>
-                    </div>
+                    <button type="button" onclick="showSyncInfo()" class="mt-0.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-sm text-[10.5px] font-medium text-white transition tap-scale max-w-full">
+                        <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.9)] inline-block shrink-0"></span>
+                        <span id="syncStatusText" class="truncate">Tersimpan di Cloud • --:--</span>
+                    </button>
                 </div>
             </div>
             <button id="headerMoreBtn" type="button" class="p-2 -mr-2 rounded-full hover:bg-white/15 active:bg-white/25 transition tap-scale" aria-label="Opsi lainnya">
@@ -137,7 +149,7 @@
         <!-- NAVIGATION DRAWER -->
         <div id="drawerContainer" class="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-50 pointer-events-none overflow-hidden">
             <div id="drawerBackdrop" class="absolute inset-0 bg-black/60 opacity-0 transition-opacity duration-200 pointer-events-none"></div>
-            <aside id="navDrawer" class="absolute top-0 left-0 h-full w-72 bg-[#16171b] border-r border-white/10 shadow-2xl transform -translate-x-full transition-transform duration-250 ease-out flex flex-col pointer-events-auto">
+            <aside id="navDrawer" class="absolute top-0 left-0 h-[100dvh] w-[82%] max-w-72 bg-[#16171b] border-r border-white/10 shadow-2xl transform -translate-x-full transition-transform duration-250 ease-out flex flex-col pointer-events-auto">
                 <div class="theme-header p-5 pt-6">
                     <button type="button" onclick="closeDrawer(); openProfileModal();" class="w-full text-left flex items-center gap-3.5 tap-scale">
                         <div id="drawerAvatar" class="w-12 h-12 rounded-full bg-white/20 text-white font-bold text-lg flex items-center justify-center shrink-0 border border-white/25">TL</div>
@@ -177,7 +189,7 @@
                     </button>
                 </nav>
 
-                <div class="p-4 border-t border-white/10 text-[11px] text-gray-500 flex items-center justify-between">
+                <div class="p-4 safe-bottom border-t border-white/10 text-[11px] text-gray-500 flex items-center justify-between">
                     <span>Epilion Anggaran Pro</span>
                     <span>v2.5</span>
                 </div>
@@ -455,12 +467,6 @@
                         </div>
                         <i class="ph ph-caret-right text-gray-400"></i>
                     </button>
-                </div>
-
-                <div class="card p-4 text-center space-y-1">
-                    <i class="ph-fill ph-sliders text-2xl text-gray-400"></i>
-                    <div class="text-xs font-semibold text-gray-300">Pengaturan Lainnya</div>
-                    <p class="text-[11px] text-gray-500">Opsi tambahan akan ditambahkan di sini sesuai kebutuhan.</p>
                 </div>
             </section>
         </main>
@@ -797,6 +803,7 @@
 
         const DEFAULT_LAYOUT = {
             themeColor: '#1580ee',
+            themeMode: 'dark',
             order: [
                 { id: 'saldo', label: 'Saldo', visible: true },
                 { id: 'ringkasan', label: 'Ringkasan', visible: true },
@@ -809,18 +816,21 @@
 
         function buildDemoTransactions() {
             return [
+                // Oktober 2026
                 { id: 'tx_1001', type: 'income', categoryId: 'cat_gaji', amount: 4200000, date: '2026-10-01', note: 'Gaji Oktober' },
                 { id: 'tx_1002', type: 'expense', categoryId: 'cat_tagihan', amount: 650000, date: '2026-10-05', note: 'Listrik & Internet' },
                 { id: 'tx_1003', type: 'expense', categoryId: 'cat_makan', amount: 950000, date: '2026-10-12', note: 'Belanja bulanan' },
                 { id: 'tx_1004', type: 'expense', categoryId: 'cat_transport', amount: 450000, date: '2026-10-18', note: 'Bensin & servis' },
                 { id: 'tx_1005', type: 'expense', categoryId: 'cat_invest', amount: 1500000, date: '2026-10-20', note: 'Reksadana rutin' },
                 { id: 'tx_1006', type: 'expense', categoryId: 'cat_kopi', amount: 320000, date: '2026-10-26', note: 'Nongkrong & kopi' },
+                // November 2026
                 { id: 'tx_1101', type: 'income', categoryId: 'cat_gaji', amount: 4200000, date: '2026-11-01', note: 'Gaji November' },
                 { id: 'tx_1102', type: 'income', categoryId: 'cat_bonus', amount: 650000, date: '2026-11-10', note: 'Bonus proyek' },
                 { id: 'tx_1103', type: 'expense', categoryId: 'cat_tagihan', amount: 700000, date: '2026-11-06', note: 'Listrik & Air' },
                 { id: 'tx_1104', type: 'expense', categoryId: 'cat_makan', amount: 1100000, date: '2026-11-14', note: 'Dapur & makan' },
                 { id: 'tx_1105', type: 'expense', categoryId: 'cat_invest', amount: 1500000, date: '2026-11-20', note: 'Nabungan saham' },
                 { id: 'tx_1106', type: 'expense', categoryId: 'cat_kopi', amount: 280000, date: '2026-11-25', note: 'Kopi & jajan' },
+                // Desember 2026
                 { id: 'tx_1201', type: 'income', categoryId: 'cat_gaji', amount: 4500000, date: '2026-12-01', note: 'Gaji Desember' },
                 { id: 'tx_1202', type: 'expense', categoryId: 'cat_tagihan', amount: 680000, date: '2026-12-05', note: 'Token & WiFi' },
                 { id: 'tx_1203', type: 'expense', categoryId: 'cat_invest', amount: 1800000, date: '2026-12-15', note: 'Investasi akhir tahun' },
@@ -830,6 +840,43 @@
                 { id: 'tx_1207', type: 'expense', categoryId: 'cat_tagihan', amount: 220000, date: '2026-12-25', note: 'Token listrik' },
                 { id: 'tx_1208', type: 'expense', categoryId: 'cat_kopi', amount: 45000, date: '2026-12-25', note: 'Kopi susu' }
             ];
+        }
+
+        function updateSyncIndicator(state = 'saved') {
+            const el = document.getElementById('syncStatusText');
+            const dot = document.getElementById('syncStatusDot');
+            if (!el) return;
+            const d = new Date(lastSyncTimestamp);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+
+            const isOffline = !navigator.onLine;
+            const effectiveState = isOffline ? 'offline' : state;
+
+            if (dot) {
+                dot.className = 'w-1.5 h-1.5 rounded-full inline-block shrink-0';
+                if (effectiveState === 'saving') dot.classList.add('bg-sky-300', 'animate-pulse', 'shadow-[0_0_6px_rgba(125,211,252,0.9)]');
+                else if (effectiveState === 'offline') dot.classList.add('bg-amber-300', 'shadow-[0_0_6px_rgba(252,211,77,0.9)]');
+                else if (effectiveState === 'error') dot.classList.add('bg-red-400', 'shadow-[0_0_6px_rgba(248,113,113,0.9)]');
+                else dot.classList.add('bg-emerald-300', 'shadow-[0_0_6px_rgba(110,231,183,0.9)]');
+            }
+
+            if (effectiveState === 'saving') el.textContent = 'Menyimpan...';
+            else if (effectiveState === 'offline') el.textContent = 'Mode Offline • Disimpan lokal';
+            else if (effectiveState === 'error') el.textContent = 'Gagal sinkronisasi • Coba lagi';
+            else el.textContent = `Tersimpan di Cloud • ${hh}:${mm}`;
+        }
+
+        function showSyncInfo() {
+            const d = new Date(lastSyncTimestamp);
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            if (!navigator.onLine) {
+                showToast('Mode Offline: Data aman tersimpan di browser');
+            } else {
+                updateSyncIndicator('saved');
+                showToast(`Tersimpan di Cloud • Terakhir ${hh}:${mm}`);
+            }
         }
 
         let transactions = [];
@@ -957,16 +1004,6 @@
             toast.classList.add('opacity-100');
             clearTimeout(toast._timer);
             toast._timer = setTimeout(() => { toast.classList.remove('opacity-100'); toast.classList.add('opacity-0'); }, 2200);
-        }
-        function updateSyncIndicator() {
-            const el = document.getElementById('syncStatusText');
-            if (!el) return;
-            const d = new Date(lastSyncTimestamp);
-            const hh = String(d.getHours()).padStart(2, '0');
-            const mm = String(d.getMinutes()).padStart(2, '0');
-            const diffMin = Math.floor((Date.now() - lastSyncTimestamp) / 60000);
-            const ago = diffMin < 1 ? 'Baru saja' : (diffMin < 60 ? `${diffMin} mnt lalu` : `${Math.floor(diffMin / 60)} jam lalu`);
-            el.textContent = `Tersinkronisasi • ${ago} • ${hh}:${mm}`;
         }
 
         // CONFIRM MODAL
@@ -1811,6 +1848,8 @@
             DataService.loadAll();
             updateSyncIndicator();
             setInterval(updateSyncIndicator, 30000);
+            window.addEventListener('online', () => updateSyncIndicator('saved'));
+            window.addEventListener('offline', () => updateSyncIndicator('offline'));
             document.getElementById('menuBtn').addEventListener('click', openDrawer);
             document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
             document.getElementById('headerMoreBtn').addEventListener('click', openLayoutModal);
