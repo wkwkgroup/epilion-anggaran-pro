@@ -153,6 +153,10 @@
                 <i class="fa-solid fa-users w-5 text-center text-gray-400"></i>
                 <span class="font-medium">Pengguna (Supabase)</span>
             </button>
+            <button onclick="switchView('alat')" class="w-full flex items-center gap-4 px-5 py-3.5 hover:bg-white/5 text-left transition">
+                <i class="fa-solid fa-screwdriver-wrench w-5 text-center text-gray-400"></i>
+                <span class="font-medium">Alat</span>
+            </button>
             <button onclick="resetDemoData()" class="w-full flex items-center gap-4 px-5 py-3.5 hover:bg-white/5 text-left text-amber-400 transition">
                 <i class="fa-solid fa-rotate-left w-5 text-center"></i>
                 <span class="font-medium">Reset Data Contoh</span>
@@ -333,6 +337,56 @@
                     </button>
                 </div>
                 <div id="kategoriManageList" class="divide-y divide-white/5">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 6: ALAT & LOG AKTIVITAS -->
+        <section id="view-alat" class="hidden space-y-3">
+            <!-- Kartu Export Data (CSV & PDF) -->
+            <div class="bg-cardBg rounded-2xl p-4 shadow-lg space-y-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-green-500/20 text-brandGreen flex items-center justify-center">
+                        <i class="fa-solid fa-file-export"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-semibold text-base">Export Data</h2>
+                        <p class="text-xs text-gray-400">Unduh laporan seluruh transaksi dalam format CSV atau PDF.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button type="button" onclick="exportToCSV()" class="py-2.5 px-3 rounded-xl bg-brandGreen/15 hover:bg-brandGreen/25 text-brandGreen border border-brandGreen/30 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-file-csv text-base"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button type="button" onclick="exportToPDF()" class="py-2.5 px-3 rounded-xl bg-brandRed/15 hover:bg-brandRed/25 text-brandRed border border-brandRed/30 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-file-pdf text-base"></i>
+                        <span>Export PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-cardBg rounded-2xl p-4 shadow-lg space-y-2">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-brandBlue flex items-center justify-center">
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-semibold text-base">Info Penyimpanan Log</h2>
+                        <p class="text-xs text-gray-400">Aman & ringan untuk Supabase (maks. 200 log terbaru di lokal).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-cardBg rounded-2xl overflow-hidden shadow-lg">
+                <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                    <span class="text-sm text-gray-200 font-semibold">Log Aktivitas</span>
+                    <button type="button" onclick="clearActivityLogs()" class="text-xs font-semibold text-red-400 hover:underline flex items-center gap-1">
+                        <i class="fa-solid fa-trash-can"></i> Bersihkan Log
+                    </button>
+                </div>
+                <div id="alatLogList" class="divide-y divide-white/5 max-h-[60vh] overflow-y-auto">
                     <!-- Populated via JS -->
                 </div>
             </div>
@@ -635,8 +689,10 @@
     const LAYOUT_STORAGE_KEY = 'epilion_anggaran_pro_layout_v1';
     const RINGKASAN_CFG_KEY = 'epilion_anggaran_pro_ringkasan_cfg_v1';
     const LAST_SYNC_KEY = 'epilion_anggaran_pro_last_sync_v1';
+    const LOG_STORAGE_KEY = 'epilion_anggaran_pro_logs_v1';
 
     let lastSyncTimestamp = null;
+    let activityLogs = [];
 
     const RINGKASAN_OPTIONS = [
         { id: 'today', label: 'Hari ini' },
@@ -804,6 +860,10 @@
         }
         const rawSync = localStorage.getItem(LAST_SYNC_KEY);
         if (rawSync) lastSyncTimestamp = Number(rawSync);
+        const rawLogs = localStorage.getItem(LOG_STORAGE_KEY);
+        if (rawLogs) {
+            try { activityLogs = JSON.parse(rawLogs); } catch { activityLogs = []; }
+        }
         saveData();
     }
 
@@ -847,168 +907,250 @@
         localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(BUDGET_LIMITS));
         localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(LAYOUT_CONFIG));
         localStorage.setItem(RINGKASAN_CFG_KEY, JSON.stringify(RINGKASAN_CONFIG));
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(activityLogs));
         lastSyncTimestamp = Date.now();
         localStorage.setItem(LAST_SYNC_KEY, String(lastSyncTimestamp));
         updateSyncBadgeUI();
     }
 
-    function openRingkasanConfigModal() {
-        document.getElementById('ringkasanCountSelect').value = String(RINGKASAN_CONFIG.count || 6);
-        renderRingkasanConfigSlots();
-        document.getElementById('ringkasanConfigModal').classList.remove('hidden');
+    function addActivityLog(action, entity, detail) {
+        const entry = {
+            id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            action, // 'tambah' | 'edit' | 'hapus' | 'sistem'
+            entity, // 'Transaksi' | 'Kategori' | 'Anggaran' | 'Data'
+            detail,
+            timestamp: new Date().toISOString()
+        };
+        activityLogs.unshift(entry);
+        if (activityLogs.length > 200) activityLogs = activityLogs.slice(0, 200);
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(activityLogs));
     }
 
-    function closeRingkasanConfigModal() {
-        document.getElementById('ringkasanConfigModal').classList.add('hidden');
+    function clearActivityLogs() {
+        activityLogs = [];
+        saveData();
+        renderAlatLogs();
+        showToast('Log aktivitas berhasil dibersihkan.');
     }
 
-    function renderRingkasanConfigSlots() {
-        const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
-        const container = document.getElementById('ringkasanConfigSlots');
-        if (!container) return;
-        let html = '';
-        for (let i = 0; i < count; i++) {
-            const currentVal = RINGKASAN_CONFIG.slots[i] || DEFAULT_RINGKASAN_CONFIG.slots[i] || 'total';
-            const opts = RINGKASAN_OPTIONS.map(o => `<option value="${o.id}" ${o.id === currentVal ? 'selected' : ''}>${o.label}</option>`).join('');
-            html += `
-                <div class="flex items-center gap-3">
-                    <span class="text-sm text-gray-300 w-5">${i + 1}:</span>
-                    <select data-slot-idx="${i}" class="ringkasan-slot-select flex-1 bg-black/80 border border-white/15 rounded-xl px-4 py-2.5 text-white outline-none text-sm">
-                        ${opts}
-                    </select>
+    function exportToCSV() {
+        if (!transactions.length) {
+            showToast('Belum ada transaksi untuk diexport.');
+            return;
+        }
+        const headers = ['Tanggal', 'Tipe', 'Kategori', 'Grup', 'Nominal', 'Dompet', 'Ke/Dari', 'Catatan'];
+        const rows = [...transactions]
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map(t => {
+                const cat = getCategory(t.type, t.categoryId);
+                const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                return [
+                    escape(t.date),
+                    escape(t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
+                    escape(cat.name),
+                    escape(cat.group || ''),
+                    t.type === 'income' ? t.amount : -t.amount,
+                    escape(t.wallet),
+                    escape(t.person || ''),
+                    escape(t.note || '')
+                ].join(',');
+            });
+
+        // BOM UTF-8 agar karakter dan kolom rapi saat dibuka di Excel
+        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `epilion-transaksi-${getTodayISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        addActivityLog('sistem', 'Data', `Export ${transactions.length} transaksi ke CSV`);
+        saveData();
+        renderAlatLogs();
+        showToast('File CSV berhasil diunduh!');
+    }
+
+    function exportToPDF() {
+        if (!transactions.length) {
+            showToast('Belum ada transaksi untuk diexport.');
+            return;
+        }
+        const sorted = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
+        const totalInc = sorted.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+        const totalExp = sorted.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+        const saldo = totalInc - totalExp;
+
+        const now = new Date();
+        const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const printedDate = `${now.getDate()} ${shortMonths[now.getMonth()]} ${String(now.getFullYear()).slice(2)}`;
+
+        const rowsHtml = sorted.map(t => {
+            const cat = getCategory(t.type, t.categoryId);
+            const isInc = t.type === 'income';
+            const dShort = `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}/${t.date.slice(2, 4)}`;
+            return `
+                <tr>
+                    <td>${dShort}</td>
+                    <td><strong>${cat.name}</strong><br><span style="font-size:10px;color:#6b7280;">${t.wallet}${t.note ? ' • ' + t.note : ''}</span></td>
+                    <td style="text-align:right;color:${isInc ? '#15803d' : '#6b7280'};">${isInc ? '+' + formatRp(t.amount) : '-Rp 0'}</td>
+                    <td style="text-align:right;color:${!isInc ? '#b91c1c' : '#6b7280'};">${!isInc ? '-' + formatRp(t.amount) : '-Rp 0'}</td>
+                    <td style="text-align:right;font-weight:700;color:${isInc ? '#15803d' : '#b91c1c'};">${isInc ? '+' + formatRp(t.amount) : '-' + formatRp(t.amount)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const win = window.open('', '_blank');
+        if (!win) {
+            showToast('Izinkan pop-up browser untuk mencetak/simpan PDF.');
+            return;
+        }
+        win.document.write(`
+            <!DOCTYPE html>
+            <html lang="id">
+            <head>
+                <meta charset="UTF-8">
+                <title>Laporan Epilion Anggaran Pro - ${printedDate}</title>
+                <style>
+                    @page { size: A4; margin: 18mm; }
+                    body { font-family: Inter, Arial, sans-serif; color: #111827; margin: 0; padding: 0; background: #fff; }
+                    .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 18px; }
+                    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+                    .brand p { margin: 3px 0 0; font-size: 11px; color: #4b5563; }
+                    .printed { text-align: right; font-size: 11px; color: #374151; font-weight: 600; }
+                    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+                    .sum-card { border: 1px solid #d1d5db; border-radius: 10px; padding: 12px 14px; background: #f9fafb; }
+                    .sum-card .lbl { font-size: 11px; color: #4b5563; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+                    .sum-card .val { font-size: 18px; font-weight: 800; margin-top: 4px; }
+                    .val-green { color: #15803d; }
+                    .val-red { color: #b91c1c; }
+                    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                    th { background: #111827; color: #ffffff; font-weight: 700; padding: 9px 8px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+                    td { border-bottom: 1px solid #e5e7eb; padding: 8px; vertical-align: top; }
+                    tr:nth-child(even) td { background: #f9fafb; }
+                    .footer-doc { margin-top: 28px; padding-top: 12px; border-top: 1px dashed #9ca3af; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #374151; }
+                </style>
+            </head>
+            <body>
+                <div class="top-bar">
+                    <div class="brand">
+                        <h1>Epilion Anggaran Pro</h1>
+                        <p>Rekapitulasi Keuangan &amp; Transaksi (${sorted.length} catatan)</p>
+                    </div>
+                    <div class="printed">Dicetak: ${printedDate}</div>
+                </div>
+
+                <div class="summary-grid">
+                    <div class="sum-card">
+                        <div class="lbl">Total Pemasukan</div>
+                        <div class="val val-green">+${formatRp(totalInc)}</div>
+                    </div>
+                    <div class="sum-card">
+                        <div class="lbl">Total Pengeluaran</div>
+                        <div class="val val-red">-${formatRp(totalExp)}</div>
+                    </div>
+                    <div class="sum-card">
+                        <div class="lbl">Total Laba Bersih / Saldo</div>
+                        <div class="val ${saldo >= 0 ? 'val-green' : 'val-red'}">${saldo >= 0 ? '+' : ''}${formatRp(saldo)}</div>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:72px;">Tanggal</th>
+                            <th>Kategori &amp; Catatan</th>
+                            <th style="text-align:right;width:110px;">Pemasukan</th>
+                            <th style="text-align:right;width:110px;">Pengeluaran</th>
+                            <th style="text-align:right;width:115px;">Bersih</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+
+                <div class="footer-doc">DOKUMEN LAPORAN RESMI</div>
+                <script>window.onload = function(){ window.print(); };<\/script>
+            </body>
+            </html>
+        `);
+        win.document.close();
+
+        addActivityLog('sistem', 'Data', `Export ${transactions.length} transaksi ke PDF`);
+        saveData();
+        renderAlatLogs();
+    }
+
+    function renderAlatLogs() {
+        const el = document.getElementById('alatLogList');
+        if (!el) return;
+        if (activityLogs.length === 0) {
+            el.innerHTML = '<div class="text-sm text-gray-500 text-center py-8">Belum ada riwayat aktivitas</div>';
+            return;
+        }
+        const badgeStyle = {
+            tambah: 'bg-green-500/20 text-brandGreen',
+            edit: 'bg-blue-500/20 text-blue-400',
+            hapus: 'bg-red-500/20 text-brandRed',
+            sistem: 'bg-amber-500/20 text-amber-400'
+        };
+        const iconMap = {
+            tambah: 'fa-plus',
+            edit: 'fa-pen',
+            hapus: 'fa-trash-can',
+            sistem: 'fa-rotate-left'
+        };
+        el.innerHTML = activityLogs.map(log => {
+            const d = new Date(log.timestamp);
+            const tStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            const cls = badgeStyle[log.action] || badgeStyle.sistem;
+            const ic = iconMap[log.action] || 'fa-circle-info';
+            return `
+                <div class="px-4 py-3 flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${cls}">
+                        <i class="fa-solid ${ic} text-xs"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wide text-gray-200">${log.action} • ${log.entity}</span>
+                            <span class="text-[11px] text-gray-500 shrink-0">${tStr}</span>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-0.5 leading-snug">${log.detail}</p>
+                    </div>
                 </div>
             `;
-        }
-        container.innerHTML = html;
+        }).join('');
     }
 
-    function saveRingkasanConfig() {
-        const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
-        const selects = document.querySelectorAll('.ringkasan-slot-select');
-        const newSlots = [...RINGKASAN_CONFIG.slots];
-        selects.forEach(sel => {
-            const idx = Number(sel.getAttribute('data-slot-idx'));
-            newSlots[idx] = sel.value;
-        });
-        RINGKASAN_CONFIG = { count, slots: newSlots.slice(0, 6) };
-        saveData();
-        renderIkhtisar();
-        closeRingkasanConfigModal();
-        showToast('Tampilan Ringkasan disimpan!');
-    }
-
-    function applyLayout() {
-        const header = document.querySelector('header');
-        const layoutHeader = document.getElementById('layoutModalHeader');
-        if (header) header.style.backgroundColor = LAYOUT_CONFIG.color;
-        if (layoutHeader) layoutHeader.style.backgroundColor = LAYOUT_CONFIG.color;
-        const container = document.getElementById('view-ikhtisar');
-        if (!container) return;
-        LAYOUT_CONFIG.items.forEach(item => {
-            const card = document.getElementById(`card-${item.id}`);
-            if (card) {
-                card.classList.toggle('hidden', !item.visible);
-                container.appendChild(card);
-            }
-        });
-        const footerCustomize = document.getElementById('ikhtisarFooterCustomize');
-        if (footerCustomize) container.appendChild(footerCustomize);
-    }
-
-    function openLayoutModal() {
-        document.getElementById('pageColorPicker').value = LAYOUT_CONFIG.color;
-        renderLayoutModalItems();
-        document.getElementById('layoutModal').classList.remove('hidden');
-    }
-
-    function closeLayoutModal() {
-        document.getElementById('layoutModal').classList.add('hidden');
-    }
-
-    function updatePageColor(color) {
-        LAYOUT_CONFIG.color = color;
-        saveData();
-        applyLayout();
-    }
-
-    function toggleLayoutItem(idx) {
-        LAYOUT_CONFIG.items[idx].visible = !LAYOUT_CONFIG.items[idx].visible;
-        saveData();
-        applyLayout();
-        renderLayoutModalItems();
-    }
-
-    function moveLayoutItem(idx, dir) {
-        const target = idx + dir;
-        if (target < 0 || target >= LAYOUT_CONFIG.items.length) return;
-        const temp = LAYOUT_CONFIG.items[idx];
-        LAYOUT_CONFIG.items[idx] = LAYOUT_CONFIG.items[target];
-        LAYOUT_CONFIG.items[target] = temp;
-        saveData();
-        applyLayout();
-        renderLayoutModalItems();
-    }
-
-    function renderLayoutModalItems() {
-        const el = document.getElementById('layoutItemsList');
+    function renderRingkasan() {
+        const el = document.getElementById('ringkasanMonthlyList');
         if (!el) return;
-        el.innerHTML = LAYOUT_CONFIG.items.map((item, idx) => `
-            <div class="flex items-center justify-between py-2">
-                <div class="flex items-center gap-4">
-                    <div class="flex flex-col text-gray-400">
-                        <button type="button" onclick="moveLayoutItem(${idx}, -1)" class="hover:text-white leading-none text-xs ${idx === 0 ? 'opacity-20 pointer-events-none' : ''}"><i class="fa-solid fa-caret-up"></i></button>
-                        <button type="button" onclick="moveLayoutItem(${idx}, 1)" class="hover:text-white leading-none text-xs ${idx === LAYOUT_CONFIG.items.length - 1 ? 'opacity-20 pointer-events-none' : ''}"><i class="fa-solid fa-caret-down"></i></button>
+        const months = [...new Set(transactions.map(t => t.date.slice(0, 7)))].sort().reverse();
+        if (months.length === 0) {
+            el.innerHTML = '<div class="text-sm text-gray-500 text-center py-8">Belum ada data transaksi</div>';
+            return;
+        }
+        el.innerHTML = months.map(ym => {
+            const list = transactions.filter(t => t.date.startsWith(ym));
+            const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+            const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+            const total = inc - exp;
+            return `
+                <button type="button" onclick="openDiagram('${ym}')" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5 transition text-left">
+                    <div>
+                        <div class="font-semibold text-sm text-white">${formatMonthLabel(ym)}</div>
+                        <div class="text-xs text-gray-400 mt-0.5">${list.length} transaksi</div>
                     </div>
-                    <span class="text-base text-gray-100">${item.label}</span>
-                </div>
-                <div class="flex items-center gap-3">
-                    ${item.id === 'ringkasan' ? `<button type="button" onclick="openRingkasanConfigModal()" class="p-1.5 text-gray-300 hover:text-white" title="Atur Item Ringkasan"><i class="fa-solid fa-gear"></i></button>` : ''}
-                    <button type="button" onclick="toggleLayoutItem(${idx})" class="w-12 h-6 rounded-full transition-colors relative ${item.visible ? 'bg-blue-500' : 'bg-gray-600'}">
-                        <span class="w-5 h-5 rounded-full bg-white absolute top-0.5 transition-all ${item.visible ? 'left-6' : 'left-0.5'}"></span>
-                    </button>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    // =========================================================================
-    // 2. HELPERS & RESET DATA
-    // =========================================================================
-    function formatRp(amount) {
-        const abs = Math.abs(Math.round(Number(amount) || 0));
-        return (amount < 0 ? 'Rp-' : 'Rp') + abs.toLocaleString('id-ID');
-    }
-
-    function formatShortRpID(val) {
-        const sign = val < 0 ? '-' : '';
-        const abs = Math.abs(Number(val) || 0);
-        if (abs >= 1e9) return sign + (abs / 1e9).toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'M';
-        if (abs >= 1e6) return sign + (abs / 1e6).toFixed(1).replace(/\.0$/, '').replace('.', ',') + 'jt';
-        if (abs >= 1e3) return sign + Math.round(abs / 1e3) + 'rb';
-        return sign + Math.round(abs);
-    }
-
-    function formatShortDate(iso) {
-        if (!iso) return '';
-        const [y, m, d] = iso.split('-');
-        return `${d}/${m}/${y.slice(2)}`;
-    }
-
-    function formatDayHeader(iso) {
-        const d = new Date(iso + 'T00:00:00');
-        const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-        return `${formatShortDate(iso)} ${days[d.getDay()]}`;
-    }
-
-    function formatMonthLabel(ym) {
-        const [y, m] = ym.split('-');
-        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        return `${months[Number(m) - 1]} ${y}`;
-    }
-
-    function getCategory(type, id) {
-        const list = CATEGORIES[type] || [];
-        return list.find(c => c.id === id) || { id: 'other', name: 'Lainnya', icon: 'fa-tag', bg: '#6b7280', group: type === 'income' ? 'Pemasukan' : 'Lainnya' };
+                    <div class="text-right text-xs space-y-0.5">
+                        <div class="text-brandGreen">+${formatRp(inc)}</div>
+                        <div class="text-brandRed">-${formatRp(exp)}</div>
+                        <div class="font-semibold ${total >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(total)}</div>
+                    </div>
+                </button>
+            `;
+        }).join('');
     }
 
     function resetDemoData() {
@@ -1016,6 +1158,7 @@
         CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
         BUDGET_LIMITS = JSON.parse(JSON.stringify(DEFAULT_BUDGET_LIMITS));
         LAYOUT_CONFIG = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+        addActivityLog('sistem', 'Data', 'Mereset aplikasi ke data contoh awal');
         saveData();
         applyLayout();
         renderAll();
@@ -1025,7 +1168,9 @@
 
     function openClearAllModal() {
         if (confirm('Hapus semua transaksi? Data kategori dan anggaran tetap aman.')) {
+            const count = transactions.length;
             transactions = [];
+            addActivityLog('hapus', 'Data', `Menghapus semua transaksi (${count} data)`);
             saveData();
             renderAll();
             closeDrawer();
@@ -1036,29 +1181,89 @@
     // =========================================================================
     // 3. RENDER FUNCTIONS
     // =========================================================================
-    function renderAll() {
-        renderIkhtisar();
-        renderTransaksi();
-        renderRingkasan();
-        renderAnggaran();
-        renderKategoriManage();
+    function formatRp(num) {
+        const n = Number(num) || 0;
+        const abs = Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return n < 0 ? `Rp-${abs}` : `Rp${abs}`;
     }
 
-    function buildSemiRingSVG(income, expense) {
-        const total = income + expense;
-        const incPct = total > 0 ? Math.round((income / total) * 100) : 50;
+    function formatShortRp(num) {
+        const n = Math.abs(Number(num) || 0);
+        if (n >= 1000000000) return `${(n / 1000000000).toFixed(n % 1000000000 === 0 ? 0 : 1).replace('.', ',')}M`;
+        if (n >= 1000000) return `${(n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1).replace('.', ',')}jt`;
+        if (n >= 1000) return `${Math.round(n / 1000)}rb`;
+        return `${n}`;
+    }
+
+    const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    function formatMonthLabel(ym) {
+        if (!ym) return '';
+        const [y, m] = ym.split('-');
+        return `${MONTH_NAMES[Number(m) - 1] || m} ${y}`;
+    }
+
+    function getCategory(type, catId) {
+        const list = CATEGORIES[type] || [];
+        return list.find(c => c.id === catId) || { id: catId, name: catId || 'Lainnya', icon: 'fa-tag', bg: '#607D8B', group: type === 'income' ? 'Pemasukan' : 'Lainnya' };
+    }
+
+    function getPeriodStats(slotId) {
+        const today = new Date();
+        const todayISO = getTodayISO();
+        const curYM = todayISO.slice(0, 7);
+        const curY = todayISO.slice(0, 4);
+        const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const prevYM = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+        const prevY = String(today.getFullYear() - 1);
+
+        let list = transactions;
+        let label = 'Total';
+
+        if (slotId === 'today') {
+            label = 'Hari ini';
+            list = transactions.filter(t => t.date === todayISO);
+        } else if (slotId === 'yesterday') {
+            label = 'Kemarin';
+            const yISO = offsetDateISO(-1);
+            list = transactions.filter(t => t.date === yISO);
+        } else if (slotId === 'last7') {
+            label = '7 hari terakhir';
+            const startISO = offsetDateISO(-6);
+            list = transactions.filter(t => t.date >= startISO && t.date <= todayISO);
+        } else if (slotId === 'last30') {
+            label = '30 hari terakhir';
+            const startISO = offsetDateISO(-29);
+            list = transactions.filter(t => t.date >= startISO && t.date <= todayISO);
+        } else if (slotId === 'thisMonth') {
+            label = formatMonthLabel(curYM);
+            list = transactions.filter(t => t.date.startsWith(curYM));
+        } else if (slotId === 'lastMonth') {
+            label = formatMonthLabel(prevYM);
+            list = transactions.filter(t => t.date.startsWith(prevYM));
+        } else if (slotId === 'thisYear') {
+            label = 'Tahun ini';
+            list = transactions.filter(t => t.date.startsWith(curY));
+        } else if (slotId === 'lastYear') {
+            label = 'Tahun lalu';
+            list = transactions.filter(t => t.date.startsWith(prevY));
+        }
+
+        const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+        const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+        return { label, inc, exp, total: inc - exp };
+    }
+
+    function buildSemiRingSVG(inc, exp) {
+        const sum = inc + exp;
         const r = 18;
-        const c = 2 * Math.PI * r;
-        const half = c / 2;
-        const expLen = total > 0 ? (expense / total) * half : half / 2;
-        const incLen = total > 0 ? (income / total) * half : half / 2;
+        const halfC = Math.PI * r;
+        const incLen = sum > 0 ? (inc / sum) * halfC : 0;
+        const expLen = sum > 0 ? (exp / sum) * halfC : 0;
         return `
-            <svg width="48" height="48" viewBox="0 0 48 48" class="shrink-0">
-                <g transform="rotate(-90 24 24)">
-                    <circle cx="24" cy="24" r="${r}" fill="none" stroke="#333" stroke-width="6" stroke-dasharray="${half} ${c}" stroke-linecap="round"/>
-                    <circle cx="24" cy="24" r="${r}" fill="none" stroke="#F44336" stroke-width="6" stroke-dasharray="${expLen} ${c}" />
-                    <circle cx="24" cy="24" r="${r}" fill="none" stroke="#4CAF50" stroke-width="6" stroke-dasharray="${incLen} ${c}" stroke-dashoffset="${-expLen}" />
-                </g>
+            <svg width="28" height="48" viewBox="0 0 28 48" class="shrink-0">
+                <path d="M 4 6 A 18 18 0 0 1 4 42" fill="none" stroke="#333333" stroke-width="6" stroke-linecap="butt" />
+                ${expLen > 0 ? `<path d="M 4 6 A 18 18 0 0 1 4 42" fill="none" stroke="#F44336" stroke-width="6" stroke-dasharray="${expLen} ${halfC * 2}" stroke-dashoffset="0" />` : ''}
+                ${incLen > 0 ? `<path d="M 4 6 A 18 18 0 0 1 4 42" fill="none" stroke="#4CAF50" stroke-width="6" stroke-dasharray="${incLen} ${halfC * 2}" stroke-dashoffset="${-expLen}" />` : ''}
             </svg>
         `;
     }
@@ -1073,17 +1278,18 @@
             saldoEl.className = `font-semibold text-base ml-1 ${saldo >= 0 ? 'text-brandGreen' : 'text-brandRed'}`;
         }
 
-        // Saldo Line Chart
+        // Saldo Line Chart (14 hari terakhir)
         const saldoCanvas = document.getElementById('saldoChart');
         if (saldoCanvas && typeof Chart !== 'undefined') {
             const labels = [];
-            const dataPoints = [];
-            for (let i = 12; i >= 0; i--) {
-                const iso = offsetDateISO(-i);
-                labels.push(iso.slice(8, 10) + '/' + iso.slice(5, 7));
+            const data = [];
+            for (let i = -13; i <= 0; i++) {
+                const iso = offsetDateISO(i);
+                labels.push(`${iso.slice(8, 10)}/${iso.slice(5, 7)}`);
                 const upTo = transactions.filter(t => t.date <= iso);
-                const bal = upTo.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
-                dataPoints.push(bal);
+                const inc = upTo.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const exp = upTo.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+                data.push(inc - exp);
             }
             if (saldoChartInstance) saldoChartInstance.destroy();
             saldoChartInstance = new Chart(saldoCanvas, {
@@ -1091,12 +1297,12 @@
                 data: {
                     labels,
                     datasets: [{
-                        data: dataPoints,
-                        borderColor: '#60a5fa',
+                        data,
+                        borderColor: '#ffffff',
+                        borderWidth: 1.5,
                         backgroundColor: 'rgba(33, 150, 243, 0.25)',
                         fill: true,
                         tension: 0.35,
-                        borderWidth: 2,
                         pointRadius: 0
                     }]
                 },
@@ -1105,8 +1311,8 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { ticks: { color: '#9ca3af', maxTicksLimit: 7 }, grid: { display: false } },
-                        y: { ticks: { color: '#9ca3af', callback: v => formatShortRpID(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 10 }, maxTicksLimit: 7 } },
+                        y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#9ca3af', font: { size: 10 }, callback: v => formatShortRp(v) } }
                     }
                 }
             });
@@ -1115,75 +1321,47 @@
         // Ringkasan Grid
         const gridEl = document.getElementById('ikhtisarRingkasanGrid');
         if (gridEl) {
-            const today = getTodayISO();
-            const yesterday = offsetDateISO(-1);
-            const sevenDaysAgo = offsetDateISO(-6);
-            const thirtyDaysAgo = offsetDateISO(-29);
-            const curYM = today.slice(0, 7);
-            const curYear = today.slice(0, 4);
-            const prevYear = String(Number(curYear) - 1);
-            const dPrevMonth = new Date();
-            dPrevMonth.setDate(1);
-            dPrevMonth.setMonth(dPrevMonth.getMonth() - 1);
-            const prevYM = `${dPrevMonth.getFullYear()}-${String(dPrevMonth.getMonth() + 1).padStart(2, '0')}`;
-
-            const sumPeriod = (fn) => {
-                const list = transactions.filter(fn);
-                const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-                const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-                return { inc, exp, net: inc - exp };
-            };
-
-            const buildCard = (typeId) => {
-                switch (typeId) {
-                    case 'today': return { title: 'Hari ini', ...sumPeriod(t => t.date === today) };
-                    case 'yesterday': return { title: 'Kemarin', ...sumPeriod(t => t.date === yesterday) };
-                    case 'last7': return { title: '7 hari terakhir', ...sumPeriod(t => t.date >= sevenDaysAgo && t.date <= today) };
-                    case 'last30': return { title: '30 hari terakhir', ...sumPeriod(t => t.date >= thirtyDaysAgo && t.date <= today) };
-                    case 'thisMonth': return { title: formatMonthLabel(curYM), ...sumPeriod(t => t.date.startsWith(curYM)) };
-                    case 'lastMonth': return { title: formatMonthLabel(prevYM), ...sumPeriod(t => t.date.startsWith(prevYM)) };
-                    case 'thisYear': return { title: 'Tahun ini', ...sumPeriod(t => t.date.startsWith(curYear)) };
-                    case 'lastYear': return { title: 'Tahun lalu', ...sumPeriod(t => t.date.startsWith(prevYear)) };
-                    default: return { title: 'Total', inc: totalInc, exp: totalExp, net: saldo };
-                }
-            };
-
-            const count = RINGKASAN_CONFIG.count || 6;
-            const cards = RINGKASAN_CONFIG.slots.slice(0, count).map(id => buildCard(id));
-            const totalRows = Math.ceil(cards.length / 2);
-
-            gridEl.innerHTML = cards.map((c, idx) => {
-                const isLeft = idx % 2 === 0;
-                const rowIdx = Math.floor(idx / 2);
-                const isNotLastRow = rowIdx < totalRows - 1;
-                const hasRightNeighbor = isLeft && idx + 1 < cards.length;
-                const borderClasses = `${hasRightNeighbor ? 'border-r border-white/15 pr-2.5' : (isLeft ? 'pr-2.5' : 'pl-2.5')} ${isNotLastRow ? 'border-b border-white/15 pb-3.5' : ''} ${rowIdx > 0 ? 'pt-3.5' : ''}`;
+            const count = Math.min(Math.max(RINGKASAN_CONFIG.count || 6, 1), 6);
+            const slots = (RINGKASAN_CONFIG.slots || DEFAULT_RINGKASAN_CONFIG.slots).slice(0, count);
+            gridEl.innerHTML = slots.map((slotId, idx) => {
+                const st = getPeriodStats(slotId);
+                const isRight = idx % 2 === 1;
+                const isTopRow = idx >= 2;
                 return `
-                <div onclick="switchView('ringkasan')" class="cursor-pointer hover:bg-white/5 transition ${borderClasses}">
-                    <div class="text-sm font-semibold mb-1.5 truncate">${c.title}</div>
-                    <div class="flex items-center gap-1.5">
-                        ${buildSemiRingSVG(c.inc, c.exp)}
-                        <div class="text-[11px] leading-snug space-y-0.5 flex-1 min-w-0">
-                            <div class="flex justify-between items-center gap-1"><span class="text-gray-400 truncate">Pemasu..</span><span class="text-brandGreen font-medium whitespace-nowrap">${formatRp(c.inc)}</span></div>
-                            <div class="flex justify-between items-center gap-1"><span class="text-gray-400 truncate">Pengelu..</span><span class="text-brandRed font-medium whitespace-nowrap">${formatRp(-c.exp)}</span></div>
-                            <div class="flex justify-between items-center gap-1"><span class="text-gray-400 shrink-0">Total:</span><span class="font-semibold whitespace-nowrap ${c.net >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(c.net)}</span></div>
+                    <button type="button" onclick="switchView('ringkasan')" class="text-left p-2.5 hover:bg-white/5 transition ${isRight ? 'border-l border-white/15 pl-3' : 'pr-3'} ${isTopRow ? 'border-t border-white/15 pt-3' : 'pb-3'}">
+                        <div class="font-semibold text-sm text-white mb-2 truncate">${st.label}</div>
+                        <div class="flex items-center gap-2">
+                            ${buildSemiRingSVG(st.inc, st.exp)}
+                            <div class="flex-1 min-w-0 text-[11px] space-y-1">
+                                <div class="flex justify-between gap-1">
+                                    <span class="text-gray-400 truncate">Pemasu...</span>
+                                    <span class="text-brandGreen font-medium whitespace-nowrap">${formatRp(st.inc)}</span>
+                                </div>
+                                <div class="flex justify-between gap-1">
+                                    <span class="text-gray-400 truncate">Pengelu...</span>
+                                    <span class="text-brandRed font-medium whitespace-nowrap">${formatRp(-st.exp)}</span>
+                                </div>
+                                <div class="flex justify-between gap-1">
+                                    <span class="text-gray-300">Total:</span>
+                                    <span class="font-semibold whitespace-nowrap ${st.total >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(st.total)}</span>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </div>
-            `;
+                    </button>
+                `;
             }).join('');
         }
 
-        // Pengeluaran 7 hari bar chart
+        // Pengeluaran Bar Chart (7 hari terakhir)
         const barCanvas = document.getElementById('pengeluaranBarChart');
         if (barCanvas && typeof Chart !== 'undefined') {
             const labels = [];
-            const dataPoints = [];
-            for (let i = 6; i >= 0; i--) {
-                const iso = offsetDateISO(-i);
-                labels.push(iso.slice(8, 10) + '/' + iso.slice(5, 7));
-                const sum = transactions.filter(t => t.type === 'expense' && t.date === iso).reduce((s, t) => s + t.amount, 0);
-                dataPoints.push(sum);
+            const data = [];
+            for (let i = -6; i <= 0; i++) {
+                const iso = offsetDateISO(i);
+                labels.push(`${iso.slice(8, 10)}/${iso.slice(5, 7)}`);
+                const exp = transactions.filter(t => t.type === 'expense' && t.date === iso).reduce((s, t) => s + t.amount, 0);
+                data.push(exp);
             }
             if (barChartInstance) barChartInstance.destroy();
             barChartInstance = new Chart(barCanvas, {
@@ -1191,9 +1369,10 @@
                 data: {
                     labels,
                     datasets: [{
-                        data: dataPoints,
+                        data,
                         backgroundColor: '#F44336',
-                        borderRadius: 6
+                        borderRadius: { topLeft: 8, topRight: 8 },
+                        barPercentage: 0.78
                     }]
                 },
                 options: {
@@ -1201,45 +1380,45 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
-                        y: { ticks: { color: '#9ca3af', callback: v => formatShortRpID(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                        x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 10 } } },
+                        y: { display: false, beginAtZero: true }
                     }
                 }
             });
         }
 
         // Recent Expense & Income
-        const renderRecent = (elId, type) => {
-            const el = document.getElementById(elId);
-            if (!el) return;
-            const list = [...transactions].filter(t => t.type === type).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
-            if (list.length === 0) {
-                el.innerHTML = '<div class="text-xs text-gray-500 text-center py-2">Belum ada transaksi</div>';
-                return;
-            }
-            el.innerHTML = list.map(t => {
-                const cat = getCategory(t.type, t.categoryId);
+        const buildRecentHTML = (type, limit = 5) => {
+            const list = [...transactions]
+                .filter(t => t.type === type)
+                .sort((a, b) => b.date.localeCompare(a.date))
+                .slice(0, limit);
+            if (!list.length) return '<div class="text-xs text-gray-500 text-center py-3">Belum ada transaksi</div>';
+            return list.map(t => {
+                const cat = getCategory(type, t.categoryId);
+                const dShort = `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}/${t.date.slice(2, 4)}`;
                 return `
-                    <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full flex items-center justify-between gap-3 hover:bg-white/5 p-1.5 -mx-1.5 rounded-xl transition text-left">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
-                                <i class="fa-solid ${cat.icon}"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <div class="font-medium text-sm truncate">${cat.name}</div>
-                                <div class="text-xs text-gray-400 truncate">${t.wallet}</div>
-                            </div>
+                    <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full flex items-center gap-3 text-left hover:bg-white/5 p-1.5 rounded-xl transition">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
+                            <i class="fa-solid ${cat.icon}"></i>
                         </div>
-                        <div class="text-right shrink-0">
-                            <div class="font-semibold text-sm ${type === 'income' ? 'text-brandGreen' : 'text-white'}">${formatRp(type === 'income' ? t.amount : -t.amount)}</div>
-                            <div class="text-xs text-gray-400">${formatShortDate(t.date)}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-medium text-sm truncate">${cat.name}</div>
+                            <div class="text-xs text-gray-400 truncate">${t.wallet}${t.note ? ' • ' + t.note : ''}</div>
+                        </div>
+                        <div class="text-right shrink-0 pr-2 border-r-4 ${type === 'income' ? 'border-brandGreen' : 'border-brandRed'}">
+                            <div class="font-semibold text-sm ${type === 'income' ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(type === 'income' ? t.amount : -t.amount)}</div>
+                            <div class="text-[11px] text-gray-400">${dShort}</div>
                         </div>
                     </button>
                 `;
             }).join('');
         };
-        renderRecent('ikhtisarRecentExpense', 'expense');
-        renderRecent('ikhtisarRecentIncome', 'income');
+
+        const recExp = document.getElementById('ikhtisarRecentExpense');
+        const recInc = document.getElementById('ikhtisarRecentIncome');
+        if (recExp) recExp.innerHTML = buildRecentHTML('expense', 5);
+        if (recInc) recInc.innerHTML = buildRecentHTML('income', 5);
     }
 
     function openTransaksiByFilter(mode, value, label) {
@@ -1254,99 +1433,140 @@
     }
 
     function renderTransaksi() {
-        const dateLabel = document.getElementById('transaksiDateLabel');
-        if (dateLabel) dateLabel.textContent = formatDayHeader(currentTransaksiDate);
-
-        const filterBadge = document.getElementById('transaksiFilterBadge');
+        const badge = document.getElementById('transaksiFilterBadge');
         const filterLabel = document.getElementById('transaksiFilterLabel');
+        const dateLabel = document.getElementById('transaksiDateLabel');
+        const totalEl = document.getElementById('transaksiDayTotal');
+        const listEl = document.getElementById('transaksiList');
+        if (!badge || !filterLabel || !totalEl || !listEl) return;
+
         let list = [];
         if (activeTransaksiFilter) {
-            filterBadge.classList.remove('hidden');
+            badge.classList.remove('hidden');
             filterLabel.textContent = activeTransaksiFilter.label;
             list = transactions.filter(t => {
-                const cat = getCategory(t.type, t.categoryId);
-                if (activeTransaksiFilter.mode === 'group') return t.type === 'expense' && cat.group === activeTransaksiFilter.value;
-                if (activeTransaksiFilter.mode === 'category') return t.categoryId === activeTransaksiFilter.value;
                 if (activeTransaksiFilter.mode === 'type') return t.type === activeTransaksiFilter.value;
+                if (activeTransaksiFilter.mode === 'category') return t.categoryId === activeTransaksiFilter.value;
+                if (activeTransaksiFilter.mode === 'group') return getCategory(t.type, t.categoryId).group === activeTransaksiFilter.value;
                 return true;
-            });
+            }).sort((a, b) => b.date.localeCompare(a.date));
         } else {
-            filterBadge.classList.add('hidden');
+            badge.classList.add('hidden');
+            if (dateLabel) {
+                const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+                const d = new Date(currentTransaksiDate + 'T00:00:00');
+                dateLabel.textContent = `${currentTransaksiDate.slice(8, 10)}/${currentTransaksiDate.slice(5, 7)}/${currentTransaksiDate.slice(0, 4)} ${days[d.getDay()]}`;
+            }
             list = transactions.filter(t => t.date === currentTransaksiDate);
         }
-        list.sort((a, b) => b.date.localeCompare(a.date));
 
         const total = list.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
-        const totalEl = document.getElementById('transaksiDayTotal');
-        if (totalEl) {
-            totalEl.textContent = formatRp(total);
-            totalEl.className = `ml-1.5 ${total >= 0 ? 'text-brandGreen' : 'text-brandRed'}`;
-        }
+        totalEl.textContent = formatRp(total);
+        totalEl.className = `ml-1.5 ${total >= 0 ? 'text-brandGreen' : 'text-brandRed'}`;
 
-        const el = document.getElementById('transaksiList');
-        if (!el) return;
-        if (list.length === 0) {
-            el.innerHTML = '<div class="text-sm text-gray-500 text-center py-8">Tidak ada transaksi</div>';
+        if (!list.length) {
+            listEl.innerHTML = '<div class="text-sm text-gray-500 text-center py-8">Tidak ada transaksi</div>';
             return;
         }
-        el.innerHTML = list.map(t => {
+        listEl.innerHTML = list.map(t => {
             const cat = getCategory(t.type, t.categoryId);
+            const dShort = `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}/${t.date.slice(2, 4)}`;
             return `
-                <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/5 transition text-left">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
-                            <i class="fa-solid ${cat.icon}"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <div class="font-medium text-sm truncate">${cat.name}</div>
-                            <div class="text-xs text-gray-400 truncate">${t.wallet}${t.note ? ' • ' + t.note : ''}</div>
-                        </div>
+                <button type="button" onclick="openTxOptionsModal('${t.id}')" class="w-full px-4 py-3 flex items-center gap-3.5 text-left hover:bg-white/5 transition">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${cat.bg}">
+                        <i class="fa-solid ${cat.icon}"></i>
                     </div>
-                    <div class="text-right shrink-0">
-                        <div class="font-semibold text-sm ${t.type === 'income' ? 'text-brandGreen' : 'text-white'}">${formatRp(t.type === 'income' ? t.amount : -t.amount)}</div>
-                        <div class="text-xs text-gray-400">${formatShortDate(t.date)}</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-medium text-sm truncate">${cat.name}</div>
+                        <div class="text-xs text-gray-400 truncate">${t.wallet}${t.note ? ' • ' + t.note : ''}</div>
+                    </div>
+                    <div class="text-right shrink-0 pr-2 border-r-4 ${t.type === 'income' ? 'border-brandGreen' : 'border-brandRed'}">
+                        <div class="font-semibold text-sm ${t.type === 'income' ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(t.type === 'income' ? t.amount : -t.amount)}</div>
+                        <div class="text-[11px] text-gray-400">${dShort}</div>
                     </div>
                 </button>
             `;
         }).join('');
     }
 
-    function renderRingkasan() {
-        const el = document.getElementById('ringkasanMonthlyList');
-        if (!el) return;
-        const monthsSet = new Set(transactions.map(t => t.date.slice(0, 7)));
-        monthsSet.add(getTodayISO().slice(0, 7));
-        const months = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
+    function openTransactionModal(type) {
+        if (isFabOpen) toggleFabMenu();
+        document.getElementById('txEditId').value = '';
+        document.getElementById('txType').value = type;
+        document.getElementById('txCategoryId').value = '';
+        document.getElementById('txAmount').value = '';
+        document.getElementById('txDate').value = getTodayISO();
+        document.getElementById('txWallet').value = 'Dompet';
+        document.getElementById('txPerson').value = '';
+        document.getElementById('txNote').value = '';
+        document.getElementById('txPreviewTotal').textContent = 'Rp0';
+        document.getElementById('txSelectedCatName').textContent = 'Pilih kategori';
+        const iconBox = document.getElementById('txSelectedCatIcon');
+        iconBox.style.background = '#e5e7eb';
+        iconBox.style.color = '#374151';
+        iconBox.innerHTML = '<i class="fa-solid fa-shapes"></i>';
+        updateTxBudgetInfo();
 
-        el.innerHTML = months.map(ym => {
-            const list = transactions.filter(t => t.date.startsWith(ym));
-            const inc = list.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-            const exp = list.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-            const net = inc - exp;
-            return `
-                <button type="button" onclick="openDiagram('${ym}')" class="w-full p-4 flex items-center gap-4 hover:bg-white/5 transition text-left">
-                    ${buildSemiRingSVG(inc, exp)}
-                    <div class="flex-1 min-w-0">
-                        <div class="font-semibold text-base mb-1">${formatMonthLabel(ym)}</div>
-                        <div class="space-y-0.5 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-gray-400">Pemasukan:</span>
-                                <span class="text-brandGreen font-medium">${formatRp(inc)}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-400">Pengeluaran:</span>
-                                <span class="text-brandRed font-medium">${formatRp(-exp)}</span>
-                            </div>
-                            <div class="flex justify-between pt-0.5">
-                                <span class="text-gray-300 font-medium">Total:</span>
-                                <span class="font-semibold ${net >= 0 ? 'text-brandGreen' : 'text-brandRed'}">${formatRp(net)}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right text-gray-500 text-xs shrink-0"></i>
-                </button>
-            `;
-        }).join('');
+        const isInc = type === 'income';
+        document.getElementById('txModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between shadow`;
+        document.getElementById('txModalTitle').textContent = isInc ? 'Pemasukan baru' : 'Pengeluaran baru';
+        document.getElementById('txSubmitBtn').className = `flex-1 py-3 rounded-full ${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white font-semibold text-sm shadow-lg hover:brightness-110 transition`;
+        document.getElementById('catModalHeader').className = `${isInc ? 'bg-brandGreen' : 'bg-brandRed'} text-white px-4 py-3.5 flex items-center justify-between`;
+        document.getElementById('txModal').classList.remove('hidden');
+        openCategoryModal();
+    }
+
+    function closeTransactionModal() {
+        document.getElementById('txModal').classList.add('hidden');
+    }
+
+    function openCategoryModal() {
+        const type = document.getElementById('txType').value;
+        const list = CATEGORIES[type] || [];
+        const el = document.getElementById('catModalList');
+        el.innerHTML = list.map(c => `
+            <button type="button" onclick="selectCategory('${type}', '${c.id}')" class="w-full px-4 py-3 flex items-center gap-3.5 hover:bg-white/5 text-left transition">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0" style="background:${c.bg}">
+                    <i class="fa-solid ${c.icon}"></i>
+                </div>
+                <span class="font-medium text-sm flex-1">${c.name}</span>
+                <i class="fa-solid fa-chevron-right text-xs text-gray-500"></i>
+            </button>
+        `).join('');
+        document.getElementById('categoryModal').classList.remove('hidden');
+    }
+
+    function closeCategoryModal() {
+        document.getElementById('categoryModal').classList.add('hidden');
+    }
+
+    function selectCategory(type, catId) {
+        const cat = getCategory(type, catId);
+        document.getElementById('txCategoryId').value = cat.id;
+        document.getElementById('txSelectedCatName').textContent = cat.name;
+        const iconBox = document.getElementById('txSelectedCatIcon');
+        iconBox.style.background = cat.bg;
+        iconBox.style.color = '#ffffff';
+        iconBox.innerHTML = `<i class="fa-solid ${cat.icon}"></i>`;
+        updateTxBudgetInfo();
+        closeCategoryModal();
+    }
+
+    function toggleFabMenu() {
+        isFabOpen = !isFabOpen;
+        fabMenu.classList.toggle('hidden', !isFabOpen);
+        fabMenu.classList.toggle('flex', isFabOpen);
+        fabBackdrop.classList.toggle('hidden', !isFabOpen);
+        fabIcon.style.transform = isFabOpen ? 'rotate(45deg)' : 'rotate(0deg)';
+    }
+
+    function renderAll() {
+        renderIkhtisar();
+        renderTransaksi();
+        renderRingkasan();
+        renderAnggaran();
+        renderKategoriManage();
+        renderAlatLogs();
     }
 
     function openDiagram(ym) {
@@ -1519,7 +1739,9 @@
 
     function deleteCategory(type, id) {
         if (!CATEGORIES[type]) return;
+        const target = CATEGORIES[type].find(c => c.id === id);
         CATEGORIES[type] = CATEGORIES[type].filter(c => c.id !== id);
+        addActivityLog('hapus', 'Kategori', `Menghapus kategori ${type === 'income' ? 'pemasukan' : 'pengeluaran'}: ${target ? target.name : id}`);
         saveData();
         renderAll();
         showToast('Kategori dihapus & data tersinkronisasi!');
@@ -1553,6 +1775,7 @@
         if (!name) return;
         const id = 'cat_' + Date.now();
         CATEGORIES[type].push({ id, name, icon, bg, group });
+        addActivityLog('tambah', 'Kategori', `Menambahkan kategori ${type === 'income' ? 'pemasukan' : 'pengeluaran'}: ${name}`);
         saveData();
         activeCatTab = type;
         switchCatTab(type);
@@ -1585,9 +1808,12 @@
     }
 
     function deleteBudget(index) {
+        const b = BUDGET_LIMITS[index];
         BUDGET_LIMITS.splice(index, 1);
+        addActivityLog('hapus', 'Anggaran', `Menghapus anggaran: ${b ? b.group : '-'}`);
         saveData();
         renderAnggaran();
+        renderAlatLogs();
         showToast('Anggaran berhasil dihapus.');
     }
 
@@ -1602,13 +1828,16 @@
         const item = { group, icon, bg, limit };
         if (idx >= 0) {
             BUDGET_LIMITS[idx] = item;
+            addActivityLog('edit', 'Anggaran', `Mengedit anggaran ${group} (${formatRp(limit)})`);
             showToast('Anggaran berhasil diperbarui!');
         } else {
             BUDGET_LIMITS.push(item);
+            addActivityLog('tambah', 'Anggaran', `Menambahkan anggaran ${group} (${formatRp(limit)})`);
             showToast('Anggaran baru berhasil ditambahkan!');
         }
         saveData();
         renderAnggaran();
+        renderAlatLogs();
         closeBudgetModal();
     });
 
@@ -1628,16 +1857,17 @@
         if (view === 'transaksi' && !keepFilter) {
             activeTransaksiFilter = null;
         }
-        ['ikhtisar', 'transaksi', 'ringkasan', 'diagram', 'anggaran', 'kategori'].forEach(v => {
+        ['ikhtisar', 'transaksi', 'ringkasan', 'diagram', 'anggaran', 'kategori', 'alat'].forEach(v => {
             document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
         });
-        const titles = { ikhtisar: 'Ikhtisar', transaksi: 'Transaksi', ringkasan: 'Ringkasan', diagram: 'Diagram', anggaran: 'Anggaran', kategori: 'Pengelolaan kategori' };
+        const titles = { ikhtisar: 'Ikhtisar', transaksi: 'Transaksi', ringkasan: 'Ringkasan', diagram: 'Diagram', anggaran: 'Anggaran', kategori: 'Pengelolaan kategori', alat: 'Alat' };
         document.getElementById('headerTitle').textContent = titles[view];
         document.getElementById('transaksiDateBar').classList.toggle('hidden', view !== 'transaksi' || !!activeTransaksiFilter);
         document.getElementById('ringkasanTabsBar').classList.toggle('hidden', view !== 'ringkasan');
         document.getElementById('kategoriTabsBar').classList.toggle('hidden', view !== 'kategori');
         if (view === 'transaksi') renderTransaksi();
         if (view === 'kategori') renderKategoriManage();
+        if (view === 'alat') renderAlatLogs();
         closeDrawer();
     }
 
@@ -1678,6 +1908,8 @@
     const fabIcon = document.getElementById('fabIcon');
     let isFabOpen = false;
     let selectedTxId = null;
+    document.getElementById('fabMainBtn').addEventListener('click', toggleFabMenu);
+    fabBackdrop.addEventListener('click', toggleFabMenu);
 
     function openTxOptionsModal(txId) {
         selectedTxId = txId;
@@ -1722,6 +1954,11 @@
 
     function deleteSelectedTransaction() {
         if (!selectedTxId) return;
+        const tx = transactions.find(t => t.id === selectedTxId);
+        if (tx) {
+            const cat = getCategory(tx.type, tx.categoryId);
+            addActivityLog('hapus', 'Transaksi', `Menghapus ${tx.type === 'income' ? 'pemasukan' : 'pengeluaran'} ${cat.name} (${formatRp(tx.amount)})`);
+        }
         transactions = transactions.filter(t => t.id !== selectedTxId);
         saveData();
         renderAll();
@@ -1787,9 +2024,13 @@
             if (idx >= 0) {
                 transactions[idx] = { ...transactions[idx], type, categoryId, amount, date, wallet, note, person };
             }
+            const cat = getCategory(type, categoryId);
+            addActivityLog('edit', 'Transaksi', `Mengedit ${type === 'income' ? 'pemasukan' : 'pengeluaran'} ${cat.name} (${formatRp(amount)})`);
             showToast('Transaksi berhasil diperbarui!');
         } else {
             transactions.push({ id: 'tx_' + Date.now(), type, categoryId, amount, date, wallet, note, person });
+            const cat = getCategory(type, categoryId);
+            addActivityLog('tambah', 'Transaksi', `Menambah ${type === 'income' ? 'pemasukan' : 'pengeluaran'} ${cat.name} (${formatRp(amount)})`);
             showToast('Transaksi berhasil disimpan!');
         }
 
@@ -1806,6 +2047,134 @@
         el.classList.remove('hidden');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // 6. KUSTOM LAYOUT IKHTISAR
+    // =========================================================================
+    function applyLayout() {
+        const color = (LAYOUT_CONFIG && LAYOUT_CONFIG.color) ? LAYOUT_CONFIG.color : '#2196F3';
+        const header = document.querySelector('header');
+        const layoutHeader = document.getElementById('layoutModalHeader');
+        const fabMain = document.getElementById('fabMainBtn');
+        const picker = document.getElementById('pageColorPicker');
+        if (header) header.style.backgroundColor = color;
+        if (layoutHeader) layoutHeader.style.backgroundColor = color;
+        if (fabMain) fabMain.style.backgroundColor = color;
+        if (picker) picker.value = color;
+
+        const ikhtisar = document.getElementById('view-ikhtisar');
+        const footer = document.getElementById('ikhtisarFooterCustomize');
+        if (ikhtisar && LAYOUT_CONFIG && Array.isArray(LAYOUT_CONFIG.items)) {
+            LAYOUT_CONFIG.items.forEach(item => {
+                const card = document.getElementById(`card-${item.id}`);
+                if (card) {
+                    card.classList.toggle('hidden', !item.visible);
+                    ikhtisar.appendChild(card);
+                }
+            });
+            if (footer) ikhtisar.appendChild(footer);
+        }
+    }
+
+    function openLayoutModal() {
+        renderLayoutModalItems();
+        const modal = document.getElementById('layoutModal');
+        if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeLayoutModal() {
+        const modal = document.getElementById('layoutModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function updatePageColor(color) {
+        LAYOUT_CONFIG.color = color;
+        saveData();
+        applyLayout();
+    }
+
+    function toggleLayoutItem(idx) {
+        if (!LAYOUT_CONFIG.items[idx]) return;
+        LAYOUT_CONFIG.items[idx].visible = !LAYOUT_CONFIG.items[idx].visible;
+        saveData();
+        applyLayout();
+        renderLayoutModalItems();
+    }
+
+    function moveLayoutItem(idx, dir) {
+        const target = idx + dir;
+        if (target < 0 || target >= LAYOUT_CONFIG.items.length) return;
+        const arr = LAYOUT_CONFIG.items;
+        [arr[idx], arr[target]] = [arr[target], arr[idx]];
+        saveData();
+        applyLayout();
+        renderLayoutModalItems();
+    }
+
+    function renderLayoutModalItems() {
+        const listEl = document.getElementById('layoutItemsList');
+        if (!listEl) return;
+        listEl.innerHTML = LAYOUT_CONFIG.items.map((item, idx) => `
+            <div class="flex items-center justify-between gap-3 bg-[#2a2a2a] rounded-xl px-4 py-3 border border-white/5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="flex flex-col gap-0.5 text-gray-400">
+                        <button type="button" onclick="moveLayoutItem(${idx}, -1)" class="hover:text-white leading-none ${idx === 0 ? 'opacity-25 pointer-events-none' : ''}">
+                            <i class="fa-solid fa-chevron-up text-xs"></i>
+                        </button>
+                        <button type="button" onclick="moveLayoutItem(${idx}, 1)" class="hover:text-white leading-none ${idx === LAYOUT_CONFIG.items.length - 1 ? 'opacity-25 pointer-events-none' : ''}">
+                            <i class="fa-solid fa-chevron-down text-xs"></i>
+                        </button>
+                    </div>
+                    <span class="text-sm font-medium text-gray-100 truncate">${item.label}</span>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    ${item.id === 'ringkasan' ? `<button type="button" onclick="openRingkasanConfigModal()" class="p-1.5 text-gray-300 hover:text-white transition" title="Atur isi Ringkasan"><i class="fa-solid fa-gear text-sm"></i></button>` : ''}
+                    <button type="button" onclick="toggleLayoutItem(${idx})" class="w-11 h-6 rounded-full transition relative ${item.visible ? 'bg-brandBlue' : 'bg-gray-600'}">
+                        <span class="w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${item.visible ? 'left-6' : 'left-1'}"></span>
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function openRingkasanConfigModal() {
+        document.getElementById('ringkasanCountSelect').value = String(RINGKASAN_CONFIG.count || 6);
+        renderRingkasanConfigSlots();
+        document.getElementById('ringkasanConfigModal').classList.remove('hidden');
+    }
+
+    function closeRingkasanConfigModal() {
+        document.getElementById('ringkasanConfigModal').classList.add('hidden');
+    }
+
+    function renderRingkasanConfigSlots() {
+        const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
+        const container = document.getElementById('ringkasanConfigSlots');
+        let html = '';
+        for (let i = 0; i < count; i++) {
+            const current = (RINGKASAN_CONFIG.slots && RINGKASAN_CONFIG.slots[i]) || DEFAULT_RINGKASAN_CONFIG.slots[i] || 'total';
+            html += `
+                <div class="flex items-center gap-3">
+                    <span class="text-sm text-gray-300 w-5">${i + 1}:</span>
+                    <select data-slot-index="${i}" class="ringkasan-slot-select flex-1 bg-black/80 border border-white/15 rounded-xl px-3 py-2 text-white text-sm outline-none">
+                        ${RINGKASAN_OPTIONS.map(opt => `<option value="${opt.id}" ${opt.id === current ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                    </select>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    }
+
+    function saveRingkasanConfig() {
+        const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
+        const selects = document.querySelectorAll('.ringkasan-slot-select');
+        const slots = Array.from(selects).map(s => s.value);
+        RINGKASAN_CONFIG = { count, slots };
+        saveData();
+        renderIkhtisar();
+        closeRingkasanConfigModal();
+        showToast('Tampilan Ringkasan diperbarui!');
     }
 
     // Initialize app on load
