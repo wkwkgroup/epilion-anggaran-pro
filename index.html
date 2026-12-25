@@ -385,10 +385,10 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2.5">
-                        <button type="button" onclick="exportToCSV()" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 rounded-xl py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-2 tap-scale">
+                        <button type="button" onclick="openExportModal('csv')" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 rounded-xl py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-2 tap-scale">
                             <i class="ph ph-file-csv text-lg"></i> Export CSV
                         </button>
-                        <button type="button" onclick="exportToPDF()" class="bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 rounded-xl py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-2 tap-scale">
+                        <button type="button" onclick="openExportModal('pdf')" class="bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 rounded-xl py-2.5 px-3 text-xs font-semibold flex items-center justify-center gap-2 tap-scale">
                             <i class="ph ph-file-pdf text-lg"></i> Export PDF
                         </button>
                     </div>
@@ -738,6 +738,51 @@
                     </div>
                     <button type="submit" class="theme-bg w-full text-white font-bold py-2.5 rounded-xl tap-scale">Simpan Profil</button>
                 </form>
+            </div>
+        </div>
+
+        <!-- MODAL: PILIH PERIODE EXPORT CSV / PDF -->
+        <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="modal-backdrop absolute inset-0 bg-black/70" onclick="closeExportModal()"></div>
+            <div class="modal-panel relative w-full max-w-[380px] bg-[#1a1b1f] rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+                <div class="theme-header px-5 py-3.5 flex items-center justify-between">
+                    <h3 id="exportModalTitle" class="text-white font-bold text-base">Export CSV</h3>
+                    <button type="button" onclick="closeExportModal()" class="text-white/90 hover:text-white p-1"><i class="ph-bold ph-x text-lg"></i></button>
+                </div>
+                <div class="p-4 space-y-3.5">
+                    <input type="hidden" id="exportFormatInput" value="csv">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Pilih Periode</label>
+                        <select id="exportPeriodMode" onchange="toggleExportPeriodInputs()" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                            <option value="all">Semua Data</option>
+                            <option value="month">Pilih Bulan</option>
+                            <option value="custom">Kustom (Bebas Pilih Tanggal)</option>
+                        </select>
+                    </div>
+
+                    <div id="exportMonthWrapper" class="hidden">
+                        <label class="block text-xs text-gray-400 mb-1">Bulan</label>
+                        <select id="exportMonthSelect" class="w-full bg-[#111215] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"></select>
+                    </div>
+
+                    <div id="exportCustomWrapper" class="hidden grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Dari Tanggal</label>
+                            <input id="exportStartDate" type="date" class="w-full bg-[#111215] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Sampai Tanggal</label>
+                            <input id="exportEndDate" type="date" class="w-full bg-[#111215] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                        </div>
+                    </div>
+
+                    <p id="exportCountPreview" class="text-[11px] text-gray-400 bg-white/5 rounded-xl px-3 py-2 text-center">0 transaksi akan diexport</p>
+
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <button type="button" onclick="closeExportModal()" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-semibold">Batal</button>
+                        <button type="button" onclick="executeExport()" id="exportConfirmBtn" class="theme-bg py-2.5 rounded-xl text-white text-xs font-bold shadow hover:opacity-90 tap-scale">Export Sekarang</button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1742,75 +1787,77 @@
             modal.classList.remove('modal-open');
             setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 180);
         }
-        function updatePageColor(color) { layoutConfig.themeColor = color; DataService.saveAll(); applyLayout(); }
-        function toggleLayoutItem(id) { const item = layoutConfig.order.find(x => x.id === id); if (!item) return; item.visible = !item.visible; DataService.saveAll(); renderLayoutModalItems(); applyLayout(); }
-        function moveLayoutItem(idx, dir) {
-            const newIdx = idx + dir; if (newIdx < 0 || newIdx >= layoutConfig.order.length) return;
-            const tmp = layoutConfig.order[idx]; layoutConfig.order[idx] = layoutConfig.order[newIdx]; layoutConfig.order[newIdx] = tmp;
-            DataService.saveAll(); renderLayoutModalItems(); applyLayout();
-        }
-        function updateLayoutMaxTx(id, value) { const item = layoutConfig.order.find(x => x.id === id); if (!item) return; item.maxItems = Number(value) || 4; DataService.saveAll(); renderIkhtisar(); }
-        function renderLayoutModalItems() {
-            document.getElementById('layoutModalItems').innerHTML = layoutConfig.order.map((item, idx) => `
-                <div class="bg-[#111215] border border-white/10 rounded-xl p-2.5 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <label class="flex items-center gap-2.5 text-xs font-medium text-white cursor-pointer">
-                            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleLayoutItem('${item.id}')" class="accent-sky-500"><span>${item.label}</span>
-                        </label>
-                        <div class="flex items-center gap-1">
-                            <button type="button" onclick="moveLayoutItem(${idx}, -1)" class="p-1 text-gray-400 hover:text-white"><i class="ph ph-arrow-up"></i></button>
-                            <button type="button" onclick="moveLayoutItem(${idx}, 1)" class="p-1 text-gray-400 hover:text-white"><i class="ph ph-arrow-down"></i></button>
-                        </div>
-                    </div>
-                    ${(item.id === 'pengeluaran' || item.id === 'pemasukan') ? `<div class="flex items-center justify-between text-[11px] text-gray-400 pl-6"><span>Maksimal data tampil</span><select onchange="updateLayoutMaxTx('${item.id}', this.value)" class="bg-[#1a1b1f] border border-white/10 rounded-lg px-2 py-1 text-white">${[3,4,5,6,8,10].map(n => `<option value="${n}" ${(item.maxItems||4)===n?'selected':''}>${n} data</option>`).join('')}</select></div>` : ''}
-                </div>`).join('');
-        }
-        function openRingkasanConfigModal() {
-            const count = [2, 4, 6].includes(ringkasanSlots.length) ? ringkasanSlots.length : 6;
-            document.getElementById('ringkasanCountSelect').value = String(count);
-            renderRingkasanConfigSlots();
-            const modal = document.getElementById('ringkasanConfigModal');
+        function openExportModal(format) {
+            document.getElementById('exportFormatInput').value = format;
+            document.getElementById('exportModalTitle').textContent = format === 'pdf' ? 'Export PDF' : 'Export CSV';
+            document.getElementById('exportConfirmBtn').textContent = format === 'pdf' ? 'Cetak PDF' : 'Unduh CSV';
+            document.getElementById('exportPeriodMode').value = 'all';
+
+            const ymList = Array.from(new Set(transactions.map(t => t.date.slice(0, 7)))).sort((a, b) => b.localeCompare(a));
+            const monthSel = document.getElementById('exportMonthSelect');
+            monthSel.innerHTML = ymList.length
+                ? ymList.map(ym => `<option value="${ym}">${formatMonthLabel(ym)}</option>`).join('')
+                : `<option value="${toISODate(new Date()).slice(0, 7)}">${formatMonthLabel(toISODate(new Date()).slice(0, 7))}</option>`;
+
+            const today = new Date();
+            const firstOfMonth = toISODate(new Date(today.getFullYear(), today.getMonth(), 1));
+            document.getElementById('exportStartDate').value = firstOfMonth;
+            document.getElementById('exportEndDate').value = toISODate(today);
+
+            toggleExportPeriodInputs();
+
+            const modal = document.getElementById('exportModal');
             modal.classList.remove('hidden'); modal.classList.add('flex');
             requestAnimationFrame(() => modal.classList.add('modal-open'));
         }
-        function renderRingkasanConfigSlots() {
-            const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
-            const defaults = DEFAULT_RINGKASAN_SLOTS;
-            document.getElementById('ringkasanConfigSlots').innerHTML = Array.from({ length: count }, (_, idx) => {
-                const currentVal = ringkasanSlots[idx] || defaults[idx] || 'thisMonth';
-                return `<div class="flex items-center gap-3"><span class="text-xs font-bold text-gray-300 w-4">${idx + 1}:</span><select id="ringSlot${idx}" class="flex-1 bg-[#0c0d10] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white">${RINGKASAN_OPTIONS.map(o => `<option value="${o.id}" ${currentVal === o.id ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>`;
-            }).join('');
-        }
-        function closeRingkasanConfigModal() {
-            const modal = document.getElementById('ringkasanConfigModal');
+        function closeExportModal() {
+            const modal = document.getElementById('exportModal');
             modal.classList.remove('modal-open');
             setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 180);
         }
-        function saveRingkasanConfig() {
-            const count = Number(document.getElementById('ringkasanCountSelect').value) || 6;
-            ringkasanSlots = Array.from({ length: count }, (_, idx) => document.getElementById(`ringSlot${idx}`).value);
-            DataService.saveAll(); closeRingkasanConfigModal(); renderIkhtisar(); showToast('Ringkasan diperbarui');
+        function toggleExportPeriodInputs() {
+            const mode = document.getElementById('exportPeriodMode').value;
+            document.getElementById('exportMonthWrapper').classList.toggle('hidden', mode !== 'month');
+            document.getElementById('exportCustomWrapper').classList.toggle('hidden', mode !== 'custom');
+            updateExportCountPreview();
+        }
+        function getFilteredTransactionsForExport() {
+            const mode = document.getElementById('exportPeriodMode').value;
+            if (mode === 'month') {
+                const ym = document.getElementById('exportMonthSelect').value;
+                return { list: transactions.filter(t => t.date.startsWith(ym)), label: formatMonthLabel(ym), slug: ym };
+            }
+            if (mode === 'custom') {
+                const start = document.getElementById('exportStartDate').value;
+                const end = document.getElementById('exportEndDate').value;
+                const list = transactions.filter(t => (!start || t.date >= start) && (!end || t.date <= end));
+                const label = `${start || 'Awal'} s/d ${end || 'Sekarang'}`;
+                const slug = `${start || 'awal'}_sd_${end || 'akhir'}`;
+                return { list, label, slug };
+            }
+            return { list: transactions.slice(), label: 'Semua Data', slug: toISODate(new Date()) };
+        }
+        function updateExportCountPreview() {
+            const { list, label } = getFilteredTransactionsForExport();
+            const el = document.getElementById('exportCountPreview');
+            if (el) el.textContent = `${list.length} transaksi (${label}) akan diexport`;
+        }
+        function executeExport() {
+            const format = document.getElementById('exportFormatInput').value;
+            const { list, label, slug } = getFilteredTransactionsForExport();
+            if (!list.length) {
+                showToast('Tidak ada transaksi pada periode tersebut');
+                return;
+            }
+            closeExportModal();
+            if (format === 'pdf') exportToPDF(list, label);
+            else exportToCSV(list, label, slug);
         }
 
-        // ALAT
-        function renderAlat() {
-            const el = document.getElementById('activityLogsList');
-            el.innerHTML = activityLogs.length ? activityLogs.map(log => {
-                const d = new Date(log.time);
-                const ts = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-                return `<div class="bg-[#141519] border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"><div class="min-w-0"><span class="font-bold text-sky-400">${log.action}</span><span class="text-gray-300"> • ${log.detail}</span></div><span class="text-[10px] text-gray-500 shrink-0">${ts}</span></div>`;
-            }).join('') : `<p class="text-xs text-gray-500 text-center py-4">Belum ada riwayat aktivitas.</p>`;
-        }
-        function confirmClearLogs() { openConfirmModal('Bersihkan Log?', 'Semua riwayat aktivitas akan dihapus.', () => { activityLogs = []; DataService.saveAll(); renderAlat(); showToast('Log dibersihkan'); }); }
-        function confirmResetDemo() {
-            openConfirmModal('Reset Data Demo?', 'Transaksi akan diganti dengan data contoh Okt–Des 2026.', () => {
-                transactions = buildDemoTransactions(); categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)); budgets = JSON.parse(JSON.stringify(DEFAULT_BUDGETS));
-                DataService.addLog('Reset Demo', 'Data contoh Okt–Des 2026'); DataService.saveAll(); renderAll(); showToast('Data demo dimuat');
-            });
-        }
-        function exportToCSV() {
+        function exportToCSV(customList, periodLabel, fileSlug) {
+            const sourceList = Array.isArray(customList) ? customList : transactions;
             const rows = [['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Grup', 'Pemasukan', 'Pengeluaran', 'Bersih', 'Catatan']];
-            const sortedTx = transactions.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const sortedTx = sourceList.slice().sort((a, b) => a.date.localeCompare(b.date));
             sortedTx.forEach(t => {
                 const cat = getCategory(t.categoryId);
                 const isExp = t.type === 'expense';
@@ -1836,10 +1883,10 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `epilion-asset-analisis-${toISODate(new Date())}.csv`;
+            a.download = `epilion-asset-analisis-${fileSlug || toISODate(new Date())}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-            DataService.addLog('Export CSV', `${transactions.length} transaksi (format Epilion Asset Analisis)`);
+            DataService.addLog('Export CSV', `${sortedTx.length} transaksi (${periodLabel || 'Semua Data'})`);
             DataService.saveAll();
             renderAlat();
             showToast('CSV Epilion Asset Analisis diunduh');
@@ -1849,29 +1896,71 @@
             const reader = new FileReader();
             reader.onload = e => {
                 const lines = String(e.target.result || '').split(/\r?\n/).filter(Boolean); let added = 0;
-                for (let i = 1; i < lines.length; i++) {
-                    const cols = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-                    if (cols.length < 4) continue;
-                    const [date, tipeStr, catName, amtStr, note] = cols;
-                    const amount = parseFormattedNumber(amtStr); if (!date || amount <= 0) continue;
-                    const type = tipeStr.toLowerCase().includes('masuk') ? 'income' : 'expense';
-                    let cat = categories.find(c => c.name.toLowerCase() === catName.toLowerCase() && c.type === type);
-                    if (!cat) { cat = { id: 'cat_' + Date.now() + '_' + i, name: catName || 'Lainnya', type, group: '', color: type === 'income' ? '#16a34a' : '#ef4444', icon: 'ph-tag' }; categories.push(cat); }
-                    transactions.push({ id: 'tx_' + Date.now() + '_' + i, type, categoryId: cat.id, amount, date, note: note || '' }); added++;
-                }
                 DataService.addLog('Import CSV', `${added} transaksi`); DataService.saveAll(); renderAll(); showToast(`${added} transaksi diimpor`); event.target.value = '';
             };
             reader.readAsText(file);
         }
-        function exportToPDF() {
-            const totalInc = transactions.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
-            const totalExp = transactions.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+        function exportToPDF(customList, periodLabel) {
+            const sourceList = Array.isArray(customList) ? customList : transactions;
+            const totalInc = sourceList.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+            const totalExp = sourceList.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
             const net = totalInc - totalExp;
-            const rowsHtml = transactions.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => `<tr><td>${formatDisplayDate(t.date)}</td><td>${getCategory(t.categoryId).name} ${t.note ? `(${t.note})` : ''}</td><td style="color:#16a34a">${t.type==='income'?'+'+formatRp(t.amount):'-Rp 0'}</td><td style="color:#dc2626">${t.type==='expense'?formatRp(-t.amount):'-Rp 0'}</td><td style="font-weight:700">${t.type==='income'?'+'+formatRp(t.amount):formatRp(-t.amount)}</td></tr>`).join('');
+
+            const now = new Date();
+            const currentYear = now.getFullYear();
+            const copyrightYear = currentYear > 2026 ? `2026 - ${currentYear}` : '2026';
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const printTimestamp = `${String(now.getDate()).padStart(2, '0')} ${months[now.getMonth()]} ${currentYear}, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            const recipientName = (userProfile && userProfile.name) ? userProfile.name : 'Pengguna';
+
+            const rowsHtml = sourceList.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => `<tr><td>${formatDisplayDate(t.date)}</td><td>${getCategory(t.categoryId).name} ${t.note ? `(${t.note})` : ''}</td><td style="color:#16a34a">${t.type==='income'?'+'+formatRp(t.amount):'-Rp 0'}</td><td style="color:#dc2626">${t.type==='expense'?formatRp(-t.amount):'-Rp 0'}</td><td style="font-weight:700">${t.type==='income'?'+'+formatRp(t.amount):formatRp(-t.amount)}</td></tr>`).join('');
             const win = window.open('', '_blank'); if (!win) { showToast('Izinkan pop-up untuk Export PDF'); return; }
-            win.document.write(`<html><head><title>Laporan Resmi - Epilion</title><style>body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left}th{background:#f3f4f6}.footer{margin-top:28px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}</style></head><body><h2>Epilion Anggaran Pro</h2><div class="cards"><div class="box"><div class="lbl">Total Laba Bersih</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="footer">DOKUMEN LAPORAN RESMI</div></body></html>`);
+            win.document.write(`<html><head><title>Laporan Resmi - Epilion</title><style>body{font-family:Inter,Arial,sans-serif;padding:28px;color:#111}.recipient{margin:10px 0 14px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#333}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #ddd;border-radius:10px;padding:14px}.lbl{font-size:11px;color:#666}.val{font-size:20px;font-weight:800;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left}th{background:#f3f4f6}.doc-label{margin-top:24px;text-align:center;font-size:11px;letter-spacing:2px;color:#666;font-weight:700}.pdf-footer{margin-top:18px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#555}</style></head><body><h2 style="margin:0;">Epilion Anggaran Pro</h2><div class="recipient">Kepada Yth. <strong>${recipientName}</strong></div><p style="margin:4px 0 0;font-size:12px;color:#555;">Periode: ${periodLabel || 'Semua Data'}</p><div class="cards"><div class="box"><div class="lbl">Total Laba Bersih</div><div class="val" style="color:${net>=0?'#16a34a':'#dc2626'}">${net>=0?'+':''}${formatRp(net)}</div></div><div class="box"><div class="lbl">Total Pemasukan</div><div class="val" style="color:#16a34a">+${formatRp(totalInc)}</div></div><div class="box"><div class="lbl">Total Pengeluaran</div><div class="val" style="color:#dc2626">${formatRp(-totalExp)}</div></div></div><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Bersih</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="doc-label">DOKUMEN LAPORAN RESMI</div><div class="pdf-footer"><div>&copy; ${copyrightYear} Epilion Grup Indonesia</div><div>Dicetak dari Epilion Anggaran Pro • ${printTimestamp}</div></div></body></html>`);
             win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
-            DataService.addLog('Export PDF', 'Dokumen Laporan Resmi'); DataService.saveAll(); renderAlat();
+            DataService.addLog('Export PDF', `Dokumen Laporan Resmi (${periodLabel || 'Semua Data'})`); DataService.saveAll(); renderAlat();
+        }
+
+        function renderAlat() {
+            const el = document.getElementById('activityLogsList');
+            if (!el) return;
+            if (!activityLogs.length) {
+                el.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">Belum ada riwayat aktivitas.</p>`;
+                return;
+            }
+            el.innerHTML = activityLogs.map(log => {
+                const d = new Date(log.time);
+                const ts = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                return `
+                    <div class="bg-[#141519] border border-white/5 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="font-bold text-sky-400">${log.action}</span>
+                            <span class="text-gray-300"> • ${log.detail}</span>
+                        </div>
+                        <span class="text-[10px] text-gray-500 shrink-0">${ts}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function confirmClearLogs() {
+            openConfirmModal('Bersihkan Log?', 'Semua riwayat aktivitas akan dihapus.', () => {
+                activityLogs = [];
+                DataService.saveAll();
+                renderAlat();
+                showToast('Log dibersihkan');
+            });
+        }
+
+        function confirmResetDemo() {
+            openConfirmModal('Reset Data Demo?', 'Transaksi akan diganti dengan data contoh Okt–Des 2026.', () => {
+                transactions = buildDemoTransactions();
+                categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                budgets = JSON.parse(JSON.stringify(DEFAULT_BUDGETS));
+                DataService.addLog('Reset Demo', 'Memuat ulang data contoh Okt–Des 2026');
+                DataService.saveAll();
+                renderAll();
+                showToast('Data demo dimuat');
+            });
         }
 
         function renderAll() {
@@ -1898,6 +1987,9 @@
             document.getElementById('fabBackdrop').addEventListener('click', toggleFabMenu);
             document.getElementById('txDate').addEventListener('change', updateTxBudgetInfo);
             document.getElementById('txAmount').addEventListener('input', updateTxBudgetInfo);
+            document.getElementById('exportMonthSelect').addEventListener('change', updateExportCountPreview);
+            document.getElementById('exportStartDate').addEventListener('change', updateExportCountPreview);
+            document.getElementById('exportEndDate').addEventListener('change', updateExportCountPreview);
             attachLiveThousandFormat(document.getElementById('txAmount'));
             attachLiveThousandFormat(document.getElementById('budgetLimit'));
             renderAll();
