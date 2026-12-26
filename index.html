@@ -926,7 +926,8 @@
             const name = userProfile.name || 'Tamu (Lokal)';
             document.getElementById('drawerUserName').textContent = name;
             document.getElementById('drawerUserEmail').textContent = userProfile.email || 'Lokal Browser';
-            document.getElementById('drawerAvatar').textContent = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'TL';
+            const cleanName = name.replace(/[()]/g, ' ').replace(/[^a-zA-Z0-9\s]/g, '').trim();
+            document.getElementById('drawerAvatar').textContent = cleanName.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'TL';
         }
         function openProfileModal() {
             document.getElementById('profileNameInput').value = userProfile.name || '';
