@@ -1963,32 +1963,219 @@
                 try {
                     const text = String(e.target.result || '').replace(/^\uFEFF/, '');
                     const lines = text.split(/\r?\n/).filter(l => l.trim());
+                    if (lines.length < 2) { showToast('File CSV kosong atau tidak valid'); return; }
+
+                    const parseCSVLine = (line, delim) => {
+                        const out = []; let cur = '', inQ = false;
+                        for (let i = 0; i < line.length; i++) {
+                            const ch = line[i];
+                            if (ch === '"') {
+                                if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+                                else inQ = !inQ;
+                            } else if (ch === delim && !inQ) { out.push(cur.trim()); cur = ''; }
+                            else cur += ch;
+                        }
+                        out.push(cur.trim());
+                        return out;
+                    };
+
+                    // Cari baris header & pemisah kolom (koma, titik koma, atau tab)
+                    let headerIdx = 0;
+                    for (let i = 0; i < Math.min(lines.length, 5); i++) {
+                        const l = lines[i].toLowerCase();
+                        if (l.includes('tanggal') || l.includes('date') || l.includes('kategori') || l.includes('nominal') || l.includes('jumlah')) {
+                            headerIdx = i;
+                            break;
+                        }
+                    }
+                    const sampleLine = lines[headerIdx];
+                    const cSemi = (sampleLine.match(/;/g) || []).length;
+                    const cTab = (sampleLine.match(/\t/g) || []).length;
+                    const cComma = (sampleLine.match(/,/g) || []).length;
+                    const delim = cTab > cSemi && cTab > cComma ? '\t' : (cSemi > cComma ? ';' : ',');
+
+                    const headers = parseCSVLine(lines[headerIdx], delim).map(h => h.toLowerCase());
+                    const findCol = keys => headers.findIndex(h => keys.some(k => h.includes(k)));
+
+                    const idxDate = findCol(['tanggal', 'tgl', 'date', 'waktu']);
+                    const idxType = findCol(['tipe', 'type', 'jenis', 'arus']);
+                    const idxCat = findCol(['kategori', 'category', 'pos', 'nama']);
+                    const idxInc = findCol(['pemasukan', 'masuk', 'uang masuk', 'income', 'kredit']);
+                    const idxExp = findCol(['pengeluaran', 'keluar', 'uang keluar', 'expense', 'debit', 'debet', 'biaya']);
+                    const idxAmt = findCol(['jumlah', 'nominal', 'amount', 'total', 'nilai', 'harga', 'saldo']);
+                    const idxNote = findCol(['catatan', 'keterangan', 'note', 'deskripsi', 'ket', 'detail']);
+
+                    const idMonths = {
+                        jan: '01', januari: '01', feb: '02', februari: '02', mar: '03', maret: '03',
+                        apr: '04', april: '04', mei: '05', may: '05', jun: '06', juni: '06',
+                        jul: '07', juli: '07', agu: '08', agustus: '08', aug: '08', sep: '09', september: '09',
+                        okt: '10', oktober: '10', oct: '10', nov: '11', november: '11', des: '12', desember: '12', dec: '12'
+                    };
+                    const IMPORT_EXP_COLORS = ['#ef4444', '#0ea5e9', '#22c55e', '#f97316', '#eab308', '#84cc16', '#6366f1', '#ec4899', '#14b8a6', '#a855f7', '#f43f5e', '#06b6d4'];
+                    const IMPORT_INC_COLORS = ['#16a34a', '#10b981', '#0ea5e9', '#14b8a6', '#22c55e', '#3b82f6'];
+                    let expColorIdx = 0, incColorIdx = 0;
+
+                    const normalizeDate = raw => {
+                        const s = String(raw || '').trim();
+                        if (!s) return '';
+                        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+                        const mNum = s.match(/^(\d{1,2})[\/\-.\s](\d{1,2})[\/\-.\s](\d{2,4})/);
+                        if (mNum) {
+                            const d = mNum[1].padStart(2, '0'), mo = mNum[2].padStart(2, '0');
+                            const y = mNum[3].length === 2 ? '20' + mNum[3] : mNum[3];
+                            return `${y}-${mo}-${d}`;
+                        }
+                        const mText = s.toLowerCase().match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
+                        if (mText && idMonths[mText[2]]) {
+                            const d = mText[1].padStart(2, '0');
+                            const mo = idMonths[mText[2]];
+                            const y = mText[3].length === 2 ? '20' + mText[3] : mText[3];
+                            return `${y}-${mo}-${d}`;
+                        }
+                        const parsed = new Date(s);
+                        if (!isNaN(parsed.getTime())) return toISODate(parsed);
+                        return '';
+                    };
+
+                    const parseMoney = raw => {
+                        let s = String(raw || '').replace(/[^\d.,-]/g, '').trim();
+                        if (!s) return 0;
+                        // Abaikan desimal .00 atau ,00 di akhir
+                        s = s.replace(/[.,]00$/, '');
+                        if (s.includes(',') && s.includes('.')) {
+                            return s.lastIndexOf(',') > s.lastIndexOf('.')
+                                ? Math.round(Number(s.replace(/\./g, '').replace(',', '.'))) || 0
+                                : Math.round(Number(s.replace(/,/g, ''))) || 0;
+                        }
+                        return Math.round(Number(s.replace(/[,.]/g, ''))) || 0;
+                    };
+
                     let imported = 0;
-                    for (let i = 1; i < lines.length; i++) {
-                        const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
-                        if (!cols || cols.length < 7) continue;
-                        const clean = v => String(v || '').replace(/^"|"$/g, '').replace(/""/g, '"').trim();
-                        const date = clean(cols[0]);
-                        const tipe = clean(cols[2]).toLowerCase();
-                        const catName = clean(cols[3]);
-                        const incVal = Number(clean(cols[5]).replace(/[^\d.-]/g, '')) || 0;
-                        const expVal = Number(clean(cols[6]).replace(/[^\d.-]/g, '')) || 0;
-                        const note = cols[8] ? clean(cols[8]) : '';
-                        const isExp = tipe.includes('keluar') || expVal > 0;
-                        const amount = isExp ? Math.abs(expVal) : Math.abs(incVal);
-                        if (!date || amount <= 0) continue;
-                        let cat = categories.find(c => c.name.toLowerCase() === catName.toLowerCase() && c.type === (isExp ? 'expense' : 'income'));
+                    let skipped = 0;
+                    for (let i = headerIdx + 1; i < lines.length; i++) {
+                        const cols = parseCSVLine(lines[i], delim);
+                        if (cols.length < 2) { skipped++; continue; }
+
+                        const rawDate = idxDate >= 0 ? cols[idxDate] : cols[0];
+                        const date = normalizeDate(rawDate);
+                        if (!date) { skipped++; continue; }
+
+                        const rawType = (idxType >= 0 ? cols[idxType] : cols[2] || '').toLowerCase();
+                        const catName = (idxCat >= 0 ? cols[idxCat] : cols[1] || cols[3] || '').trim();
+                        const note = idxNote >= 0 ? (cols[idxNote] || '').trim() : (cols[8] || '').trim();
+
+                        // Lewati transaksi Transfer / pindah dana antar dompet (cek tipe, kategori, maupun seluruh baris)
+                        const catLower = catName.toLowerCase();
+                        const noteLower = note.toLowerCase();
+                        const rowLower = lines[i].toLowerCase();
+                        if (
+                            rawType.includes('transfer') ||
+                            rawType.includes('pindah') ||
+                            rawType.includes('mutasi') ||
+                            catLower === 'transfer' ||
+                            catLower.includes('transfer') ||
+                            catLower.includes('pindah') ||
+                            noteLower.includes('transfer antar') ||
+                            /\b(transfer|pindah dana|pindah buku|mutasi)\b/i.test(rowLower)
+                        ) {
+                            skipped++;
+                            continue;
+                        }
+
+                        let isExp = rawType.includes('keluar') || rawType.includes('expense') || rawType.includes('beban') || rawType.includes('bayar') || rawType.includes('belanja') || rawType.includes('debit') || rawType.includes('-');
+                        let amount = 0;
+
+                        if (idxInc >= 0 || idxExp >= 0) {
+                            const incVal = idxInc >= 0 ? parseMoney(cols[idxInc]) : 0;
+                            const expVal = idxExp >= 0 ? parseMoney(cols[idxExp]) : 0;
+                            if (expVal !== 0) { isExp = true; amount = Math.abs(expVal); }
+                            else if (incVal !== 0) { isExp = false; amount = Math.abs(incVal); }
+                        }
+                        // Fallback jika kedua kolom pemasukan/pengeluaran bernilai 0 tetapi ada kolom nominal umum
+                        if (amount === 0 && idxAmt >= 0) {
+                            const rawAmt = String(cols[idxAmt] || '');
+                            const v = parseMoney(rawAmt);
+                            if (v < 0 || rawAmt.includes('-')) isExp = true;
+                            amount = Math.abs(v);
+                        }
+                        if (amount === 0 && cols.length >= 7) {
+                            const incVal = parseMoney(cols[5]);
+                            const expVal = parseMoney(cols[6]);
+                            if (expVal !== 0) { isExp = true; amount = Math.abs(expVal); }
+                            else if (incVal !== 0) { isExp = false; amount = Math.abs(incVal); }
+                        }
+                        // Fallback terakhir: cari kolom yang berisi angka nominal valid selain kolom tanggal
+                        if (amount === 0) {
+                            for (let cIdx = 0; cIdx < cols.length; cIdx++) {
+                                if (cIdx === idxDate || cIdx === idxCat || cIdx === idxNote) continue;
+                                const cell = String(cols[cIdx] || '');
+                                if (/^\d{4}-\d{2}-\d{2}/.test(cell) || /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}/.test(cell)) continue;
+                                const v = parseMoney(cell);
+                                if (v !== 0) {
+                                    if (v < 0 || cell.includes('-')) isExp = true;
+                                    amount = Math.abs(v);
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (amount <= 0) { skipped++; continue; }
+
+                        const txType = isExp ? 'expense' : 'income';
+                        let cat = categories.find(c => c.name.toLowerCase() === catName.toLowerCase() && c.type === txType);
                         if (!cat) {
-                            cat = { id: 'cat_' + Date.now() + '_' + i, name: catName || (isExp ? 'Lainnya' : 'Pemasukan'), type: isExp ? 'expense' : 'income', color: isExp ? '#ef4444' : '#16a34a', icon: isExp ? 'ph-tag' : 'ph-wallet' };
+                            const catColor = isExp
+                                ? IMPORT_EXP_COLORS[expColorIdx++ % IMPORT_EXP_COLORS.length]
+                                : IMPORT_INC_COLORS[incColorIdx++ % IMPORT_INC_COLORS.length];
+                            cat = {
+                                id: 'cat_' + Date.now() + '_' + i,
+                                name: catName || (isExp ? 'Lainnya' : 'Pemasukan'),
+                                type: txType,
+                                color: catColor,
+                                icon: isExp ? 'ph-tag' : 'ph-wallet'
+                            };
                             categories.push(cat);
                         }
-                        transactions.push({ id: 'tx_imp_' + Date.now() + '_' + i, type: isExp ? 'expense' : 'income', categoryId: cat.id, amount, date, note });
+                        transactions.push({ id: 'tx_imp_' + Date.now() + '_' + i, type: txType, categoryId: cat.id, amount, date, note });
                         imported++;
                     }
-                    DataService.addLog('Import CSV', `${imported} transaksi diimpor`);
+                    // Deteksi pasangan pindah dana (1 pemasukan + 1 pengeluaran di tanggal & nominal yang sama persis)
+                    const impStart = transactions.length - imported;
+                    const newBatch = transactions.slice(impStart);
+                    const toRemove = new Set();
+                    for (let a = 0; a < newBatch.length; a++) {
+                        if (toRemove.has(a)) continue;
+                        const txA = newBatch[a];
+                        for (let b = a + 1; b < newBatch.length; b++) {
+                            if (toRemove.has(b)) continue;
+                            const txB = newBatch[b];
+                            if (txA.date === txB.date && txA.amount === txB.amount && txA.type !== txB.type) {
+                                const catA = getCategory(txA.categoryId).name.toLowerCase();
+                                const catB = getCategory(txB.categoryId).name.toLowerCase();
+                                const noteA = (txA.note || '').toLowerCase();
+                                const noteB = (txB.note || '').toLowerCase();
+                                const isLikelyTransfer =
+                                    catA === catB ||
+                                    noteA === noteB && noteA !== '' ||
+                                    /(trf|tf|pindah|saldo|dompet|rekening|bca|bri|bni|mandiri|seabank|jago|dana|ovo|gopay|shopeepay|cash|tunai)/i.test(`${catA} ${catB} ${noteA} ${noteB}`);
+                                if (isLikelyTransfer) {
+                                    toRemove.add(a);
+                                    toRemove.add(b);
+                                    skipped += 2;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (toRemove.size > 0) {
+                        const filteredBatch = newBatch.filter((_, idx) => !toRemove.has(idx));
+                        transactions.splice(impStart, imported, ...filteredBatch);
+                        imported = filteredBatch.length;
+                    }
+                    DataService.addLog('Import CSV', `${imported} transaksi diimpor${skipped > 0 ? `, ${skipped} dilewati` : ''}`);
                     DataService.saveAll();
                     renderAll();
-                    showToast(`${imported} transaksi berhasil diimpor`);
+                    showToast(imported > 0 ? `${imported} transaksi diimpor${skipped > 0 ? ` (${skipped} dilewati)` : ''}` : 'Tidak ada baris transaksi valid');
                 } catch {
                     showToast('Gagal membaca file CSV');
                 } finally {
