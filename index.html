@@ -2309,15 +2309,16 @@
         }
 
         function confirmDeleteAllData() {
-            openConfirmModal('Hapus Semua Data?', 'Semua transaksi, anggaran, dan riwayat aktivitas akan dihapus permanen.', () => {
+            openConfirmModal('Hapus Semua Data?', 'Semua transaksi, anggaran, kategori, dan riwayat aktivitas akan dihapus permanen.', () => {
                 transactions = [];
                 budgets = [];
+                categories = [];
                 activityLogs = [];
                 txCategoryFilter = null;
                 txBudgetFilter = null;
                 DataService.saveAll();
                 renderAll();
-                showToast('Semua data berhasil dihapus');
+                showToast('Semua data & kategori berhasil dihapus');
             });
         }
 
