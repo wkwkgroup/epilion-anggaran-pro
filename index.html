@@ -1245,9 +1245,10 @@
                     }).join('')}
                 </div>`).join('');
 
-            const barLabels = [], barData = [];
+            const barLabels = [], barData = [], barDates = [];
             for (let i = 6; i >= 0; i--) {
                 const d = new Date(now); d.setDate(now.getDate() - i); const iso = toISODate(d);
+                barDates.push(iso);
                 barLabels.push(`${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`);
                 barData.push(transactions.filter(t => t.type === 'expense' && t.date === iso).reduce((a, b) => a + b.amount, 0));
             }
@@ -1266,7 +1267,37 @@
             pengeluaranBarChartInstance = new Chart(document.getElementById('pengeluaranBarChart'), {
                 type: 'bar',
                 data: { labels: barLabels, datasets: [{ data: barData, backgroundColor: '#ef4444', borderRadius: 6, barPercentage: 0.65 }] },
-                options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } }, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: chartTickColor, font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: chartGridColor }, ticks: { color: chartTickColor, font: { size: 10 }, callback: v => formatShortRp(v) } } } },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: { top: 18 } },
+                    onHover: (event, elements, chart) => {
+                        const canvas = chart.canvas;
+                        if (canvas) canvas.style.cursor = 'pointer';
+                    },
+                    onClick: (event, elements, chart) => {
+                        let idx = -1;
+                        if (elements && elements.length > 0) {
+                            idx = elements[0].index;
+                        } else if (chart && chart.scales && chart.scales.x) {
+                            const xScale = chart.scales.x;
+                            const value = xScale.getValueForPixel(event.x);
+                            if (typeof value === 'number' && value >= 0 && value < barDates.length) {
+                                idx = Math.round(value);
+                            }
+                        }
+                        if (idx >= 0 && idx < barDates.length) {
+                            txSelectedDate = barDates[idx];
+                            txShowAllDates = false;
+                            txCategoryFilter = null;
+                            txBudgetFilter = null;
+                            document.getElementById('txTypeFilter').value = 'expense';
+                            navigateTo('transaksi');
+                        }
+                    },
+                    plugins: { legend: { display: false } },
+                    scales: { x: { grid: { display: false }, ticks: { color: chartTickColor, font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: chartGridColor }, ticks: { color: chartTickColor, font: { size: 10 }, callback: v => formatShortRp(v) } } }
+                },
                 plugins: [topValueLabelPlugin]
             });
 
