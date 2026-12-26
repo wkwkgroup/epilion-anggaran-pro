@@ -2069,6 +2069,8 @@
                         const note = subCatName
                             ? (rawNote ? `${subCatName} • ${rawNote}` : subCatName)
                             : rawNote;
+                        const catLower = catName.toLowerCase();
+                        const noteLower = note.toLowerCase();
                         const rowLower = lines[i].toLowerCase();
                         if (
                             rawType.includes('transfer') ||
