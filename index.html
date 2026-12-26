@@ -2000,7 +2000,8 @@
 
                     const idxDate = findCol(['tanggal', 'tgl', 'date', 'waktu']);
                     const idxType = findCol(['tipe', 'type', 'jenis', 'arus']);
-                    const idxCat = findCol(['kategori', 'category', 'pos', 'nama']);
+                    const idxSubCat = findCol(['subkategori', 'sub kategori', 'sub-kategori', 'subcategory', 'sub category', 'sub-category']);
+                    const idxCat = headers.findIndex((h, i) => i !== idxSubCat && ['kategori', 'category', 'pos', 'nama'].some(k => h.includes(k)));
                     const idxInc = findCol(['pemasukan', 'masuk', 'uang masuk', 'income', 'kredit']);
                     const idxExp = findCol(['pengeluaran', 'keluar', 'uang keluar', 'expense', 'debit', 'debet', 'biaya']);
                     const idxAmt = findCol(['jumlah', 'nominal', 'amount', 'total', 'nilai', 'harga', 'saldo']);
@@ -2063,11 +2064,11 @@
 
                         const rawType = (idxType >= 0 ? cols[idxType] : cols[2] || '').toLowerCase();
                         const catName = (idxCat >= 0 ? cols[idxCat] : cols[1] || cols[3] || '').trim();
-                        const note = idxNote >= 0 ? (cols[idxNote] || '').trim() : (cols[8] || '').trim();
-
-                        // Lewati transaksi Transfer / pindah dana antar dompet (cek tipe, kategori, maupun seluruh baris)
-                        const catLower = catName.toLowerCase();
-                        const noteLower = note.toLowerCase();
+                        const subCatName = idxSubCat >= 0 ? (cols[idxSubCat] || '').trim() : '';
+                        const rawNote = idxNote >= 0 ? (cols[idxNote] || '').trim() : (cols[8] || '').trim();
+                        const note = subCatName
+                            ? (rawNote ? `${subCatName} • ${rawNote}` : subCatName)
+                            : rawNote;
                         const rowLower = lines[i].toLowerCase();
                         if (
                             rawType.includes('transfer') ||
