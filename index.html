@@ -197,7 +197,7 @@
                     <button type="button" onclick="navigateTo('diagram')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-gray-200 hover:bg-white/10 transition tap-scale" data-view="diagram">
                         <i class="ph-fill ph-chart-bar text-lg text-purple-400"></i> Diagram Laporan
                     </button>
-                    <button type="button" onclick="navigateTo('transaksi')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-gray-200 hover:bg-white/10 transition tap-scale" data-view="transaksi">
+                    <button type="button" onclick="openTransaksiToday()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-gray-200 hover:bg-white/10 transition tap-scale" data-view="transaksi">
                         <i class="ph-fill ph-receipt text-lg text-emerald-400"></i> Transaksi
                     </button>
                     <button type="button" onclick="navigateTo('anggaran')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-gray-200 hover:bg-white/10 transition tap-scale" data-view="anggaran">
@@ -920,6 +920,17 @@
             txBudgetFilter = b;
             txShowAllDates = true;
             document.getElementById('txTypeFilter').value = 'expense';
+            navigateTo('transaksi');
+        }
+        function openTransaksiToday() {
+            txSelectedDate = toISODate(new Date());
+            txShowAllDates = false;
+            txCategoryFilter = null;
+            txBudgetFilter = null;
+            const searchEl = document.getElementById('txSearchInput');
+            if (searchEl) searchEl.value = '';
+            const typeEl = document.getElementById('txTypeFilter');
+            if (typeEl) typeEl.value = 'all';
             navigateTo('transaksi');
         }
         function renderProfileHeader() {
